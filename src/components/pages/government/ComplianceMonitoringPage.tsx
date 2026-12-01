@@ -4,12 +4,8 @@ import {
   XCircleIcon,
   AlertTriangleIcon,
   SearchIcon,
-  FilterIcon,
-  EyeIcon,
   FileTextIcon,
-  BellIcon,
-  CalendarIcon,
-  BarChart2Icon } from
+  CalendarIcon } from
 'lucide-react';
 export function ComplianceMonitoringPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -164,7 +160,7 @@ export function ComplianceMonitoringPage() {
     const matchesSector = sectorFilter === 'all' || item.sector === sectorFilter;
     return matchesSearch && matchesRisk && matchesSector;
   });
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status: any) => {
     switch (status) {
       case 'compliant':
         return (
@@ -191,7 +187,7 @@ export function ComplianceMonitoringPage() {
         return null;
     }
   };
-  const getRiskBadge = (risk) => {
+  const getRiskBadge = (risk: any) => {
     switch (risk) {
       case 'low':
         return (
@@ -215,12 +211,12 @@ export function ComplianceMonitoringPage() {
         return null;
     }
   };
-  const getScoreColor = (score) => {
+  const getScoreColor = (score: any) => {
     if (score >= 80) return 'text-green-600';
     if (score >= 70) return 'text-amber-600';
     return 'text-red-600';
   };
-  const getAlertSeverityBadge = (severity, status) => {
+  const getAlertSeverityBadge = (severity: any, status: any) => {
     if (status === 'overdue') {
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">

@@ -5,11 +5,9 @@ import {
   TrendingUpIcon,
   TrendingDownIcon,
   ArrowRightIcon,
-  UsersIcon,
   CheckCircleIcon,
   AlertCircleIcon,
   HandshakeIcon,
-  DollarSignIcon,
   CalendarIcon,
   UserIcon,
   BuildingIcon,
@@ -20,7 +18,6 @@ import {
   PlusIcon,
   ChevronDownIcon } from
 'lucide-react';
-import { BlockchainBadge } from '../../common/BlockchainBadge';
 import { ScoreCard } from '../../common/ScoreCard';
 export function CoInvestmentsPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -29,7 +26,7 @@ export function CoInvestmentsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [showFilters, setShowFilters] = useState(false);
   const [activeTab, setActiveTab] = useState('opportunities');
-  const [expandedOpportunity, setExpandedOpportunity] = useState(null);
+  const [expandedOpportunity, setExpandedOpportunity] = useState<any>(null);
   // Co-investment opportunities
   const coInvestmentOpportunities = [
   {
@@ -434,12 +431,13 @@ export function CoInvestmentsPage() {
   'all',
   ...new Set(coInvestmentOpportunities.map((o) => o.round))];
 
-  const statuses = [
+  const _statuses = [
   'all',
   ...new Set(coInvestmentOpportunities.map((o) => o.status))];
+  void _statuses;
 
   // Toggle opportunity details
-  const toggleOpportunityDetails = (id) => {
+  const toggleOpportunityDetails = (id: any) => {
     if (expandedOpportunity === id) {
       setExpandedOpportunity(null);
     } else {

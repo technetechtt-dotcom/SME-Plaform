@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { usePlatform } from '../../../contexts/PlatformContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { useBeneficiaryScope } from '../../../hooks/useBeneficiaryScope';

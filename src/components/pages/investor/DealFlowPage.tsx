@@ -6,8 +6,6 @@ import {
   TrendingUpIcon,
   ArrowRightIcon,
   MapPinIcon,
-  UsersIcon,
-  BarChart2Icon,
   AlertCircleIcon,
   CheckCircleIcon,
   SlidersIcon,

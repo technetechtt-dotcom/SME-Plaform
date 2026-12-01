@@ -9,9 +9,10 @@ import {
   ListChecksIcon,
   TargetIcon,
   UserIcon,
-  UsersIcon } from
-'lucide-react';
+  UsersIcon
+} from 'lucide-react';
 import { DashboardShell } from '../common/DashboardShell';
+import { ComingSoonPage } from '../common/ComingSoonPage';
 import { NavSection } from '../common/Sidebar';
 import { useMentorScope } from '../../hooks/useMentorScope';
 import { MentorOverviewPage } from '../pages/mentor/MentorOverviewPage';
@@ -19,10 +20,9 @@ import { MyBeneficiariesPage } from '../pages/mentor/MyBeneficiariesPage';
 import { SessionsPage } from '../pages/mentor/SessionsPage';
 import { TasksPage } from '../pages/mentor/TasksPage';
 import { MEReportingPage } from '../pages/mentor/MEReportingPage';
-import { DevelopmentPlansPage } from '../pages/mentor/DevelopmentPlansPage';
-import { TrainingHubPage } from '../pages/mentor/TrainingHubPage';
-import { SMEProgressPage } from '../pages/mentor/SMEProgressPage';
-import { EvaluationsPage } from '../pages/mentor/EvaluationsPage';
+import { DevelopmentPlansLivePage } from '../pages/mentor/DevelopmentPlansLivePage';
+import { TrainingCataloguePage } from '../pages/mentor/TrainingCataloguePage';
+import { ProgressTrackingLivePage } from '../pages/mentor/ProgressTrackingLivePage';
 import { MentorProfilePage } from '../pages/mentor/MentorProfilePage';
 
 interface MentorDashboardProps {
@@ -36,36 +36,36 @@ export function MentorDashboard({ onLogout }: MentorDashboardProps) {
   const { mentor, tasks, reports } = useMentorScope();
 
   const sections: NavSection[] = [
-  {
-    items: [
-    { id: 'overview', label: 'Overview', icon: <HomeIcon className={icon} /> },
-    { id: 'beneficiaries', label: 'My beneficiaries', icon: <UsersIcon className={icon} /> },
-    { id: 'sessions', label: 'Session logs', icon: <CalendarCheckIcon className={icon} /> },
     {
-      id: 'tasks',
-      label: 'Tasks',
-      icon: <ListChecksIcon className={icon} />,
-      badge: tasks.filter((t) => t.status === 'Submitted').length
+      items: [
+        { id: 'overview', label: 'Overview', icon: <HomeIcon className={icon} /> },
+        { id: 'beneficiaries', label: 'My beneficiaries', icon: <UsersIcon className={icon} /> },
+        { id: 'sessions', label: 'Session logs', icon: <CalendarCheckIcon className={icon} /> },
+        {
+          id: 'tasks',
+          label: 'Tasks',
+          icon: <ListChecksIcon className={icon} />,
+          badge: tasks.filter((t) => t.status === 'Submitted').length
+        },
+        {
+          id: 'reports',
+          label: 'M&E reporting',
+          icon: <FileCheckIcon className={icon} />,
+          badge: reports.filter((r) => r.status === 'Changes requested').length
+        }
+      ]
     },
     {
-      id: 'reports',
-      label: 'M&E reporting',
-      icon: <FileCheckIcon className={icon} />,
-      badge: reports.filter((r) => r.status === 'Changes requested').length
-    }]
-
-  },
-  {
-    label: 'Development & training',
-    items: [
-    { id: 'development', label: 'Development plans', icon: <TargetIcon className={icon} /> },
-    { id: 'training', label: 'Training hub', icon: <BookOpenIcon className={icon} /> },
-    { id: 'progress', label: 'Progress tracking', icon: <ActivityIcon className={icon} /> },
-    { id: 'evaluations', label: 'Evaluations', icon: <ClipboardListIcon className={icon} /> }]
-
-  },
-  { items: [{ id: 'profile', label: 'Profile', icon: <UserIcon className={icon} /> }] }];
-
+      label: 'Development & training',
+      items: [
+        { id: 'development', label: 'Development plans', icon: <TargetIcon className={icon} /> },
+        { id: 'training', label: 'Training hub', icon: <BookOpenIcon className={icon} /> },
+        { id: 'progress', label: 'Progress tracking', icon: <ActivityIcon className={icon} /> },
+        { id: 'evaluations', label: 'Evaluations', icon: <ClipboardListIcon className={icon} /> }
+      ]
+    },
+    { items: [{ id: 'profile', label: 'Profile', icon: <UserIcon className={icon} /> }] }
+  ];
 
   const renderPage = () => {
     switch (active) {
@@ -78,15 +78,24 @@ export function MentorDashboard({ onLogout }: MentorDashboardProps) {
       case 'reports':
         return <MEReportingPage />;
       case 'development':
-        return <DevelopmentPlansPage />;
+        return <DevelopmentPlansLivePage />;
       case 'training':
-        return <TrainingHubPage />;
+        return <TrainingCataloguePage />;
       case 'progress':
-        return <SMEProgressPage />;
+        return <ProgressTrackingLivePage />;
       case 'evaluations':
-        return <EvaluationsPage />;
+        return (
+          <ComingSoonPage
+            title="Evaluations"
+            description="Formal evaluation scoring and storage are not live yet. Use tasks, sessions and M&E reports for now."
+            availableInstead={[
+              { label: 'Open tasks', onClick: () => setActive('tasks') },
+              { label: 'Open M&E reporting', onClick: () => setActive('reports') }
+            ]}
+          />
+        );
       case 'profile':
-        return <MentorProfilePage />;
+        return <MentorProfilePage onLogout={onLogout} />;
       default:
         return <MentorOverviewPage onNavigate={setActive} />;
     }
@@ -101,9 +110,9 @@ export function MentorDashboard({ onLogout }: MentorDashboardProps) {
       sections={sections}
       activeItem={active}
       onNavigate={setActive}
-      onLogout={onLogout}>
-      
+      onLogout={onLogout}
+    >
       {renderPage()}
-    </DashboardShell>);
-
+    </DashboardShell>
+  );
 }

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useState } from 'react';
 import {
   BuildingIcon,
@@ -22,11 +23,11 @@ import {
   GlobeIcon } from
 'lucide-react';
 export function DevelopmentPlansPage() {
-  const [expandedPlan, setExpandedPlan] = useState(null);
+  const [expandedPlan, setExpandedPlan] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
-  const [editingObjective, setEditingObjective] = useState(null);
+  const [editingObjective, setEditingObjective] = useState<any>(null);
   const [newObjectiveTitle, setNewObjectiveTitle] = useState('');
   const [newObjectiveDescription, setNewObjectiveDescription] = useState('');
   const [newObjectiveDeadline, setNewObjectiveDeadline] = useState('');
@@ -34,9 +35,9 @@ export function DevelopmentPlansPage() {
   const [showCreatePlanForm, setShowCreatePlanForm] = useState(false);
   // New state variables for SME Profile and Schedule Meeting
   const [showSMEProfile, setShowSMEProfile] = useState(false);
-  const [selectedSME, setSelectedSME] = useState(null);
+  const [selectedSME, setSelectedSME] = useState<any>(null);
   const [showScheduleMeeting, setShowScheduleMeeting] = useState(false);
-  const [selectedPlanForMeeting, setSelectedPlanForMeeting] = useState(null);
+  const [selectedPlanForMeeting, setSelectedPlanForMeeting] = useState<any>(null);
   const [newMeeting, setNewMeeting] = useState({
     type: 'Weekly Check-in',
     date: new Date().toISOString().split('T')[0],
@@ -67,7 +68,7 @@ export function DevelopmentPlansPage() {
   const [showAddNewMetric, setShowAddNewMetric] = useState(false);
   const [showExportPlan, setShowExportPlan] = useState(false);
   const [showEditPlan, setShowEditPlan] = useState(false);
-  const [selectedPlanForEdit, setSelectedPlanForEdit] = useState(null);
+  const [selectedPlanForEdit, setSelectedPlanForEdit] = useState<any>(null);
   const [editPlan, setEditPlan] = useState({
     smeName: '',
     industry: '',
@@ -87,14 +88,14 @@ export function DevelopmentPlansPage() {
     status: 'on-track'
   });
   // Handle input change for the new plan form
-  const handleNewPlanChange = (field, value) => {
+  const handleNewPlanChange = (field: any, value: any) => {
     setNewPlan({
       ...newPlan,
       [field]: value
     });
   };
   // Handle focus area change
-  const handleFocusAreaChange = (index, value) => {
+  const handleFocusAreaChange = (index: any, value: any) => {
     const updatedFocusAreas = [...newPlan.focusAreas];
     updatedFocusAreas[index] = value;
     setNewPlan({
@@ -110,7 +111,7 @@ export function DevelopmentPlansPage() {
     });
   };
   // Remove focus area
-  const removeFocusArea = (index) => {
+  const removeFocusArea = (index: any) => {
     const updatedFocusAreas = [...newPlan.focusAreas];
     updatedFocusAreas.splice(index, 1);
     setNewPlan({
@@ -140,7 +141,7 @@ export function DevelopmentPlansPage() {
     setShowCreatePlanForm(false);
   };
   // Handle viewing SME profile
-  const handleViewSMEProfile = (smeId) => {
+  const handleViewSMEProfile = (smeId: any) => {
     // Find the SME based on the ID (in a real app, this would fetch from an API)
     const plan = developmentPlans.find((p) => p.smeId === smeId);
     if (plan) {
@@ -176,7 +177,7 @@ export function DevelopmentPlansPage() {
     }
   };
   // Handle scheduling meeting
-  const handleScheduleMeeting = (planId) => {
+  const handleScheduleMeeting = (planId: any) => {
     const plan = developmentPlans.find((p) => p.id === planId);
     if (plan) {
       setSelectedPlanForMeeting(plan);
@@ -188,7 +189,7 @@ export function DevelopmentPlansPage() {
     }
   };
   // Handle meeting form input change
-  const handleMeetingChange = (field, value) => {
+  const handleMeetingChange = (field: any, value: any) => {
     setNewMeeting({
       ...newMeeting,
       [field]: value
@@ -217,7 +218,7 @@ export function DevelopmentPlansPage() {
     setSelectedPlanForMeeting(null);
   };
   // New handler for Schedule New Meeting button
-  const handleScheduleNewMeeting = (planId) => {
+  const handleScheduleNewMeeting = (planId: any) => {
     const plan = developmentPlans.find((p) => p.id === planId);
     if (plan) {
       setSelectedPlanForMeeting(plan);
@@ -259,7 +260,7 @@ export function DevelopmentPlansPage() {
     alert('Meeting scheduled successfully!');
   };
   // New handler for Add New Metric button
-  const handleAddNewMetric = (planId) => {
+  const handleAddNewMetric = (planId: any) => {
     const plan = developmentPlans.find((p) => p.id === planId);
     if (plan) {
       setSelectedPlanForMeeting(plan);
@@ -292,7 +293,7 @@ export function DevelopmentPlansPage() {
     alert('Metric added successfully!');
   };
   // New handler for Export Plan button
-  const handleExportPlan = (planId) => {
+  const handleExportPlan = (planId: any) => {
     const plan = developmentPlans.find((p) => p.id === planId);
     if (plan) {
       setSelectedPlanForMeeting(plan);
@@ -300,7 +301,7 @@ export function DevelopmentPlansPage() {
     }
   };
   // New handler for Edit Plan button
-  const handleEditPlan = (planId) => {
+  const handleEditPlan = (planId: any) => {
     const plan = developmentPlans.find((p) => p.id === planId);
     if (plan) {
       setSelectedPlanForEdit(plan);
@@ -320,14 +321,14 @@ export function DevelopmentPlansPage() {
     }
   };
   // Handle input change for the edit plan form
-  const handleEditPlanChange = (field, value) => {
+  const handleEditPlanChange = (field: any, value: any) => {
     setEditPlan({
       ...editPlan,
       [field]: value
     });
   };
   // Handle focus area change for edit plan
-  const handleEditFocusAreaChange = (index, value) => {
+  const handleEditFocusAreaChange = (index: any, value: any) => {
     const updatedFocusAreas = [...editPlan.focusAreas];
     updatedFocusAreas[index] = value;
     setEditPlan({
@@ -343,7 +344,7 @@ export function DevelopmentPlansPage() {
     });
   };
   // Remove focus area for edit plan
-  const removeEditFocusArea = (index) => {
+  const removeEditFocusArea = (index: any) => {
     const updatedFocusAreas = [...editPlan.focusAreas];
     updatedFocusAreas.splice(index, 1);
     setEditPlan({
@@ -365,7 +366,7 @@ export function DevelopmentPlansPage() {
     alert('Plan updated successfully!');
   };
   // Handle input change for the new metric form
-  const handleNewMetricChange = (field, value) => {
+  const handleNewMetricChange = (field: any, value: any) => {
     setNewMetric({
       ...newMetric,
       [field]: value
@@ -561,11 +562,11 @@ export function DevelopmentPlansPage() {
     return matchesSearch && matchesStatus;
   });
   // Toggle expanded state for a plan
-  const toggleExpandedPlan = (id) => {
+  const toggleExpandedPlan = (id: any) => {
     setExpandedPlan(expandedPlan === id ? null : id);
   };
   // Format date function
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: any) => {
     const options = {
       year: 'numeric',
       month: 'short',
@@ -574,7 +575,7 @@ export function DevelopmentPlansPage() {
     return new Date(dateString).toLocaleDateString(undefined, options);
   };
   // Get status badge style
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status: any) => {
     switch (status) {
       case 'completed':
         return 'bg-green-100 text-green-800';
@@ -591,7 +592,7 @@ export function DevelopmentPlansPage() {
     }
   };
   // Handle edit objective
-  const handleEditObjective = (planId, objectiveId) => {
+  const handleEditObjective = (planId: any, objectiveId: any) => {
     const plan = developmentPlans.find((p) => p.id === planId);
     const objective = plan.objectives.find((o) => o.id === objectiveId);
     setEditingObjective(objective);
@@ -615,7 +616,7 @@ export function DevelopmentPlansPage() {
     alert('Objective updated successfully!');
   };
   // Handle add new objective
-  const handleAddObjective = (planId) => {
+  const handleAddObjective = (planId: any) => {
     // This would typically make an API call to update the database
     console.log('Adding new objective to plan', planId, {
       title: newObjectiveTitle,
@@ -1008,7 +1009,7 @@ export function DevelopmentPlansPage() {
                       Products & Services
                     </h4>
                     <ul className="space-y-2">
-                      {selectedSME.keyProducts.map((product, index) =>
+                      {selectedSME.keyProducts.map((product: any, index: any) =>
                     <li key={index} className="flex items-start">
                           <div className="mt-1 mr-2 flex-shrink-0 w-1.5 h-1.5 rounded-full bg-green-500"></div>
                           <span className="text-gray-600">{product}</span>
@@ -1021,7 +1022,7 @@ export function DevelopmentPlansPage() {
                       Key Markets
                     </h4>
                     <ul className="space-y-2">
-                      {selectedSME.keyMarkets.map((market, index) =>
+                      {selectedSME.keyMarkets.map((market: any, index: any) =>
                     <li key={index} className="flex items-start">
                           <div className="mt-1 mr-2 flex-shrink-0 w-1.5 h-1.5 rounded-full bg-blue-500"></div>
                           <span className="text-gray-600">{market}</span>

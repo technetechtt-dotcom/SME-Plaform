@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   BarChart,
   Bar,
@@ -13,10 +12,8 @@ import {
 import {
   TrendingUpIcon,
   TrendingDownIcon,
-  AlertCircleIcon,
   CheckCircleIcon } from
 'lucide-react';
-import { BlockchainBadge } from '../../common/BlockchainBadge';
 const portfolioData = [
 {
   month: 'Jan',

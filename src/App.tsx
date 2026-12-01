@@ -10,9 +10,23 @@ import { ToastProvider } from './contexts/ToastContext';
 import { Role } from './types/platform';
 
 export function App() {
-  // The legacy role-picker demonstrates UI only; real deployments must use the authenticated portal.
-  if (import.meta.env.VITE_DEMO_MODE !== 'true') return <AppErrorBoundary><ApiPortal /></AppErrorBoundary>;
-  return <AppErrorBoundary><DemoApp /></AppErrorBoundary>;
+  // Authenticated API portal is the production path. Demo dashboards remain available for UI/programme demos.
+  if (import.meta.env.VITE_DEMO_MODE !== 'true') {
+    return (
+      <ToastProvider>
+        <AppErrorBoundary>
+          <ApiPortal />
+        </AppErrorBoundary>
+      </ToastProvider>
+    );
+  }
+  return (
+    <ToastProvider>
+      <AppErrorBoundary>
+        <DemoApp />
+      </AppErrorBoundary>
+    </ToastProvider>
+  );
 }
 
 function DemoApp() {
@@ -20,13 +34,11 @@ function DemoApp() {
   const logout = () => setRole(null);
 
   return (
-    <ToastProvider>
-      <PlatformProvider>
-        {role === null && <LoginPage onLogin={setRole} />}
-        {role === 'organization' && <OrganizationDashboard onLogout={logout} />}
-        {role === 'mentor' && <MentorDashboard onLogout={logout} />}
-        {role === 'beneficiary' && <SMEDashboard onLogout={logout} />}
-      </PlatformProvider>
-    </ToastProvider>);
-
+    <PlatformProvider>
+      {role === null && <LoginPage onLogin={setRole} />}
+      {role === 'organization' && <OrganizationDashboard onLogout={logout} />}
+      {role === 'mentor' && <MentorDashboard onLogout={logout} />}
+      {role === 'beneficiary' && <SMEDashboard onLogout={logout} />}
+    </PlatformProvider>
+  );
 }

@@ -4,20 +4,14 @@ import {
   XCircleIcon,
   CheckCircleIcon,
   BellIcon,
-  FilterIcon,
   SearchIcon,
-  TrendingUpIcon,
-  TrendingDownIcon,
   BarChart2Icon,
-  PieChartIcon,
   FileTextIcon,
   ArrowRightIcon,
   CalendarIcon,
   EyeIcon } from
 'lucide-react';
 import {
-  BarChart,
-  Bar,
   LineChart,
   Line,
   PieChart,
@@ -27,7 +21,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer } from
 'recharts';
 export function RiskAlertsPage() {
@@ -198,7 +191,7 @@ export function RiskAlertsPage() {
     statusFilter === 'all' || alert.status === statusFilter;
     return matchesSearch && matchesRisk && matchesStatus;
   });
-  const getSeverityBadge = (severity) => {
+  const getSeverityBadge = (severity: any) => {
     switch (severity) {
       case 'critical':
         return (
@@ -232,7 +225,7 @@ export function RiskAlertsPage() {
         return null;
     }
   };
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status: any) => {
     switch (status) {
       case 'open':
         return (

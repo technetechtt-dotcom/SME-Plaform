@@ -26,16 +26,13 @@ import {
   CalendarIcon,
   FileTextIcon,
   DownloadIcon,
-  SlidersIcon,
-  ChevronDownIcon,
   ChevronRightIcon } from
 'lucide-react';
 import { BlockchainBadge } from '../../common/BlockchainBadge';
-import { ScoreCard } from '../../common/ScoreCard';
 export function PortfolioTrackingPage() {
   const [timeFrame, setTimeFrame] = useState('1y');
   const [activeTab, setActiveTab] = useState('overview');
-  const [selectedCompany, setSelectedCompany] = useState(null);
+  const [selectedCompany, setSelectedCompany] = useState<any>(null);
   // Portfolio data
   const portfolioData = [
   {
@@ -98,7 +95,7 @@ export function PortfolioTrackingPage() {
     color: '#FBBF24'
   }];
 
-  const investmentsBySector = [
+  const _investmentsBySector = [
   {
     name: 'Technology',
     value: 40
@@ -119,6 +116,7 @@ export function PortfolioTrackingPage() {
     name: 'Other',
     value: 8
   }];
+  void _investmentsBySector;
 
   const monthlyReturns = [
   {
@@ -396,7 +394,7 @@ export function PortfolioTrackingPage() {
 
   }];
 
-  const getStatusIcon = (status) => {
+  const _getStatusIcon = (status: any) => {
     switch (status) {
       case 'completed':
         return <CheckCircleIcon className="w-4 h-4 text-green-500" />;
@@ -412,7 +410,8 @@ export function PortfolioTrackingPage() {
         return null;
     }
   };
-  const getStatusBadge = (status) => {
+  void _getStatusIcon;
+  const getStatusBadge = (status: any) => {
     switch (status) {
       case 'completed':
         return (
@@ -448,7 +447,7 @@ export function PortfolioTrackingPage() {
         return null;
     }
   };
-  const getKpiStatusColor = (status) => {
+  const getKpiStatusColor = (status: any) => {
     switch (status) {
       case 'positive':
         return 'text-green-600';
@@ -853,7 +852,7 @@ export function PortfolioTrackingPage() {
                       </p>
                       <p className="text-sm font-medium text-gray-800 mt-1">
                         {selectedCompany.milestones.find(
-                      (m) =>
+                      (m: any) =>
                       m.status === 'in_progress' ||
                       m.status === 'planned'
                     )?.name || 'No upcoming milestones'}
@@ -862,7 +861,7 @@ export function PortfolioTrackingPage() {
                         Due:{' '}
                         {new Date(
                       selectedCompany.milestones.find(
-                        (m) =>
+                        (m: any) =>
                         m.status === 'in_progress' ||
                         m.status === 'planned'
                       )?.date || new Date()
@@ -894,7 +893,7 @@ export function PortfolioTrackingPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-200">
-                            {selectedCompany.kpis.map((kpi, index) =>
+                            {selectedCompany.kpis.map((kpi: any, index: any) =>
                         <tr key={index}>
                                 <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-800">
                                   {kpi.name}
@@ -940,7 +939,7 @@ export function PortfolioTrackingPage() {
                           </thead>
                           <tbody className="divide-y divide-gray-200">
                             {selectedCompany.milestones.map(
-                          (milestone, index) =>
+                          (milestone: any, index: any) =>
                           <tr key={index}>
                                   <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-800">
                                     {milestone.name}

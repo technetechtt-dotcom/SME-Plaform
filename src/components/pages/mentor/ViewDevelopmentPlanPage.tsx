@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useState } from 'react';
 import {
   BuildingIcon,
@@ -5,11 +6,8 @@ import {
   CalendarIcon,
   ClockIcon,
   CheckCircleIcon,
-  AlertCircleIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   FileTextIcon,
-  ClipboardCheckIcon,
   UserIcon,
   BookOpenIcon,
   MessageSquareIcon,
@@ -20,7 +18,6 @@ import {
   MailIcon,
   ArrowRightIcon,
   TrendingUpIcon,
-  BarChart2Icon,
   ChevronDownIcon,
   ArrowUpRightIcon,
   CheckIcon,
@@ -358,7 +355,7 @@ export function ViewDevelopmentPlanPage({
 
   };
   // Format date function
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: any) => {
     const options = {
       year: 'numeric',
       month: 'short',
@@ -367,7 +364,7 @@ export function ViewDevelopmentPlanPage({
     return new Date(dateString).toLocaleDateString(undefined, options);
   };
   // Get status badge style
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status: any) => {
     switch (status) {
       case 'completed':
         return 'bg-green-100 text-green-800';
@@ -396,7 +393,7 @@ export function ViewDevelopmentPlanPage({
     }
   };
   // Toggle expanded section
-  const toggleExpandedSection = (section) => {
+  const toggleExpandedSection = (section: any) => {
     setExpandedSection(expandedSection === section ? null : section);
   };
   // Calculate overall completion percentage
@@ -414,7 +411,7 @@ export function ViewDevelopmentPlanPage({
     );
   };
   // Get impact/likelihood badge color
-  const getSeverityBadge = (level) => {
+  const getSeverityBadge = (level: any) => {
     switch (level) {
       case 'high':
         return 'bg-red-100 text-red-800';

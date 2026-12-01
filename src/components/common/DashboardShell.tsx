@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Role } from '../../types/platform';
 import { NavSection, Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -12,7 +12,7 @@ interface DashboardShellProps {
   activeItem: string;
   onNavigate: (id: string) => void;
   onLogout: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export function DashboardShell({

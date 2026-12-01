@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
@@ -58,16 +58,18 @@ export function ApiPortal() {
   const [token,setToken]=useState('');
   const [programmeName,setProgrammeName]=useState('');
   const [refresh,setRefresh]=useState(0);
-  const active=members.find(m=>m.id===tenant);
+  const memberships = members ?? [];
+  const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
   const readUser=useCallback(async()=>{
     try {
       const result=await request<{user:User;memberships:Member[]}>('/auth/me');
+      const nextMembers = Array.isArray(result.memberships) ? result.memberships : [];
       setUser(result.user);
-      setMembers(result.memberships);
+      setMembers(nextMembers);
       const platform=await request<{isPlatformAdmin:boolean}>('/platform-admin/me').catch(()=>({isPlatformAdmin:false}));
       setIsPlatformAdmin(platform.isPlatformAdmin);
-      setTenant(old=>result.memberships.some(m=>m.id===old&&m.status==='active')?old:(result.memberships.find(m=>m.status==='active')?.id||''));
+      setTenant(old=>nextMembers.some(m=>m.id===old&&m.status==='active')?old:(nextMembers.find(m=>m.status==='active')?.id||''));
     } catch { setUser(null);setMembers([]);setTenant('');setIsPlatformAdmin(false);}
   },[]);
   useEffect(()=>{
@@ -97,7 +99,7 @@ export function ApiPortal() {
     void run();
     return()=>{cancelled=true;};
   },[tenant,user,view,refresh,active?.role]);
-  const submitAuth=async(e:React.FormEvent)=>{
+  const submitAuth=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');setNotice('');
     try {
       if(mode==='invite'){
@@ -128,7 +130,7 @@ export function ApiPortal() {
   const logout=async()=>{
     try{await request('/auth/logout',{method:'POST'});}finally{setUser(null);setMembers([]);setTenant('');setItems([]);setShowPlatformAdmin(false);}
   };
-  const createProgramme=async(e:React.FormEvent)=>{
+  const createProgramme=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');
     try{
       await request(`/organisations/${tenant}/programmes`,{method:'POST',body:JSON.stringify({name:programmeName})});
@@ -219,8 +221,8 @@ export function ApiPortal() {
       <section className="bg-white rounded-lg border p-4">
         <label className="block text-sm font-medium">Organisation
           <select value={tenant} onChange={e=>{setTenant(e.target.value);navigate('programmes');}} className="mt-2 w-full rounded-md border p-2">
-            {members.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
-            {!members.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
+            {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
+            {!memberships.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
           </select>
         </label>
         {!tenant&&<p className="mt-3 text-sm text-amber-800">Your organisation is awaiting activation. Contact the platform administrator.</p>}

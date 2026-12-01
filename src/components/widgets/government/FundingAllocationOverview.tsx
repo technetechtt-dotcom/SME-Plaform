@@ -3,8 +3,7 @@ import {
   Pie,
   Cell,
   ResponsiveContainer,
-  Tooltip,
-  Legend } from
+  Tooltip } from
 'recharts';
 import { TrendingUpIcon, TrendingDownIcon, AlertCircleIcon } from 'lucide-react';
 const allocationData = [

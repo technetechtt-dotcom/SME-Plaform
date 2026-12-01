@@ -1,11 +1,12 @@
-import React from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Role } from '../../types/platform';
 import { roleThemes } from '../../utils/roleTheme';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   role?: Role;
   variant?: 'primary' | 'secondary' | 'danger';
   size?: 'sm' | 'md';
+  children?: ReactNode;
 }
 
 export function Button({

@@ -1,7 +1,7 @@
 import { UploadIcon, FileTextIcon, BanknoteIcon, BarChart2Icon } from 'lucide-react';
 
 interface QuickActionsProps {
-  onNavigate: (page: 'profile' | 'funding' | 'returns' | 'growth') => void;
+  onNavigate: (page: string) => void;
 }
 
 const actions = [
@@ -33,7 +33,7 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
         ))}
       </div>
       <p className="px-4 pb-4 text-xs text-gray-500">
-        Meeting scheduling and support messaging will be available once their services are connected.
+        Meeting scheduling and support messaging ship with the authenticated messaging service.
       </p>
     </section>
   );

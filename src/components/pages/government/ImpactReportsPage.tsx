@@ -22,7 +22,6 @@ import {
   BuildingIcon,
   DownloadIcon,
   CalendarIcon,
-  FilterIcon,
   MapIcon,
   FileTextIcon,
   Share2Icon,

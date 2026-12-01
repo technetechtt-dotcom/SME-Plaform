@@ -18,14 +18,12 @@ import {
 import {
   TrendingUpIcon,
   TrendingDownIcon,
-  AlertCircleIcon,
   SearchIcon,
   FilterIcon,
   RefreshCcwIcon,
   SlidersIcon,
   LightbulbIcon,
   BrainIcon,
-  BarChart2Icon,
   ArrowRightIcon,
   PlusIcon,
   DownloadIcon } from

@@ -1,4 +1,3 @@
-import React from 'react';
 import { BuildingIcon, LogOutIcon } from 'lucide-react';
 import { Role } from '../../types/platform';
 import { roleThemes } from '../../utils/roleTheme';

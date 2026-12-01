@@ -8,7 +8,6 @@ import {
   ClockIcon,
   XCircleIcon,
   SearchIcon,
-  FilterIcon,
   BarChart2Icon,
   CalendarIcon,
   BanknoteIcon,
@@ -210,7 +209,7 @@ export function FundingPage() {
     selectedFilter === 'all' ||
     opportunity.type.toLowerCase() === selectedFilter.toLowerCase())
   );
-  const getStatusIcon = (status) => {
+  const getStatusIcon = (status: any) => {
     switch (status) {
       case 'approved':
         return <CheckCircleIcon className="w-5 h-5 text-green-500" />;
@@ -228,7 +227,7 @@ export function FundingPage() {
         return null;
     }
   };
-  const getStatusBadgeClass = (status) => {
+  const getStatusBadgeClass = (status: any) => {
     switch (status) {
       case 'approved':
       case 'completed':
@@ -244,7 +243,7 @@ export function FundingPage() {
         return 'bg-gray-100 text-gray-800';
     }
   };
-  const getStatusLabel = (status) => {
+  const getStatusLabel = (status: any) => {
     switch (status) {
       case 'approved':
         return 'Approved';

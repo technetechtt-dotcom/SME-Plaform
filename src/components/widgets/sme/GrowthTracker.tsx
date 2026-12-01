@@ -15,6 +15,10 @@ import {
   BriefcaseIcon,
   BanknoteIcon } from
 'lucide-react';
+interface GrowthTrackerProps {
+  onNavigate?: (page: string) => void;
+}
+
 const growthData = [
 {
   month: 'Jan',
@@ -73,7 +77,7 @@ const predictedData = [
   funding: 300000
 }];
 
-export function GrowthTracker() {
+export function GrowthTracker({ onNavigate }: GrowthTrackerProps) {
   const metrics = [
   {
     id: 'revenue',
@@ -111,8 +115,15 @@ export function GrowthTracker() {
   const allData = [...growthData, ...predictedData];
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-      <div className="px-4 py-3 bg-gray-50 border-b border-gray-200">
+      <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-gray-700">Growth Tracker</h3>
+        <button
+          type="button"
+          onClick={() => onNavigate?.('growth')}
+          className="text-sm font-medium text-blue-600 hover:text-blue-800"
+        >
+          Open growth workspace
+        </button>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4">
         {metrics.map((metric) =>

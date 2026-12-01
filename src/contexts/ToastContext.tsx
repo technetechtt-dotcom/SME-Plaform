@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { CheckCircleIcon, AlertCircleIcon, XIcon } from 'lucide-react';
 
 type ToastTone = 'success' | 'error';
@@ -15,7 +15,7 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue>({ notify: () => undefined });
 
-export function ToastProvider({ children }: {children: React.ReactNode;}) {
+export function ToastProvider({ children }: {children: ReactNode;}) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const dismiss = useCallback((id: number) => {

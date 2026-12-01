@@ -66,7 +66,7 @@ export function ProfilePage() {
   const [formData, setFormData] = useState({
     ...userData
   });
-  const handleInputChange = (e) => {
+  const handleInputChange = (e: any) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
@@ -83,7 +83,10 @@ export function ProfilePage() {
     });
     setEditMode(false);
   };
-  const handleNotificationChange = (channel, type) => {
+  const handleNotificationChange = (
+    channel: keyof typeof notifications,
+    type: keyof (typeof notifications)['email']
+  ) => {
     setNotifications((prev) => ({
       ...prev,
       [channel]: {
@@ -984,7 +987,7 @@ export function ProfilePage() {
     </div>);
 
 }
-function ChevronRightIcon(props) {
+function ChevronRightIcon(props: any) {
   return (
     <svg
       {...props}

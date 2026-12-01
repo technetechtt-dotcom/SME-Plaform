@@ -5,7 +5,7 @@ interface ScoreCardProps {
   maxScore?: number;
   trend: 'up' | 'down' | 'neutral';
   trendValue: number;
-  type: 'percentage' | 'count' | 'currency' | 'ai' | 'roi' | 'money' | 'growth' | 'risk' | 'opportunity' | 'compliance' | 'funding';
+  type: 'percentage' | 'count' | 'currency' | 'ai' | 'roi' | 'money' | 'growth' | 'compliance' | 'funding' | 'risk' | 'opportunity';
   description: string;
 }
 export function ScoreCard({
@@ -21,7 +21,15 @@ export function ScoreCard({
     if (score === undefined || score === null) {
       return '-';
     }
-    if (type === 'percentage' || type === 'ai') {
+    if (
+      type === 'percentage' ||
+      type === 'ai' ||
+      type === 'growth' ||
+      type === 'compliance' ||
+      type === 'funding' ||
+      type === 'risk' ||
+      type === 'opportunity'
+    ) {
       return `${score}%`;
     } else if (type === 'currency' || type === 'money') {
       return `R${score.toLocaleString()}`;
@@ -35,7 +43,15 @@ export function ScoreCard({
     if (maxScore === undefined || maxScore === null) {
       return '-';
     }
-    if (type === 'percentage' || type === 'ai') {
+    if (
+      type === 'percentage' ||
+      type === 'ai' ||
+      type === 'growth' ||
+      type === 'compliance' ||
+      type === 'funding' ||
+      type === 'risk' ||
+      type === 'opportunity'
+    ) {
       return `${maxScore}%`;
     } else if (type === 'currency' || type === 'money') {
       return `R${maxScore.toLocaleString()}`;

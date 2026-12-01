@@ -106,7 +106,7 @@ export function ProfilePage() {
   }];
 
   // Toggle notification setting
-  const toggleNotification = (setting) => {
+  const toggleNotification = (setting: keyof typeof notifications) => {
     setNotifications({
       ...notifications,
       [setting]: !notifications[setting]

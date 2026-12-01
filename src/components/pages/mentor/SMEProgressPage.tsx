@@ -5,23 +5,19 @@ import {
   FilterIcon,
   ChevronDownIcon,
   BarChart2Icon,
-  TrendingUpIcon,
-  TrendingDownIcon,
   CheckCircleIcon,
   ClockIcon,
   AlertCircleIcon,
   CalendarIcon,
   BookOpenIcon,
-  ClipboardCheckIcon,
   FileTextIcon,
   TargetIcon,
   PlusIcon,
-  ArrowRightIcon,
   UserIcon,
   MapPinIcon } from
 'lucide-react';
 export function SMEProgressPage() {
-  const [expandedSme, setExpandedSme] = useState(null);
+  const [expandedSme, setExpandedSme] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [industryFilter, setIndustryFilter] = useState('all');
@@ -217,20 +213,20 @@ export function SMEProgressPage() {
   // Get unique industries for filter
   const industries = ['all', ...new Set(smes.map((s) => s.industry))];
   // Toggle expanded state
-  const toggleExpandedSme = (id) => {
+  const toggleExpandedSme = (id: any) => {
     setExpandedSme(expandedSme === id ? null : id);
   };
   // Format date function
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: any) => {
     const options = {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
     };
-    return new Date(dateString).toLocaleDateString(undefined, options);
+    return new Date(dateString).toLocaleDateString(undefined, options as Intl.DateTimeFormatOptions);
   };
   // Get status badge style
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status: any) => {
     switch (status) {
       case 'completed':
         return 'bg-green-100 text-green-800';

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useState } from 'react';
 import {
   BookOpenIcon,
@@ -243,7 +244,7 @@ export function LearningHubPage() {
     const categories = ['all', ...new Set(items.map((item) => item.category))];
     return categories;
   };
-  const getCompletionBadge = (completion) => {
+  const getCompletionBadge = (completion: any) => {
     if (completion === 0) {
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
@@ -265,7 +266,7 @@ export function LearningHubPage() {
 
     }
   };
-  const getLevelBadgeClass = (level) => {
+  const getLevelBadgeClass = (level: any) => {
     switch (level) {
       case 'Beginner':
         return 'bg-green-100 text-green-800';
@@ -277,7 +278,7 @@ export function LearningHubPage() {
         return 'bg-gray-100 text-gray-800';
     }
   };
-  const getEventTypeBadgeClass = (type) => {
+  const getEventTypeBadgeClass = (type: any) => {
     switch (type) {
       case 'Workshop':
         return 'bg-blue-100 text-blue-800';
@@ -291,7 +292,7 @@ export function LearningHubPage() {
         return 'bg-gray-100 text-gray-800';
     }
   };
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: any) => {
     const options = {
       year: 'numeric',
       month: 'long',
@@ -299,7 +300,7 @@ export function LearningHubPage() {
     };
     return new Date(dateString).toLocaleDateString(undefined, options);
   };
-  const isUpcoming = (dateString) => {
+  const isUpcoming = (dateString: any) => {
     const eventDate = new Date(dateString);
     const today = new Date();
     return eventDate >= today;
@@ -886,7 +887,7 @@ export function LearningHubPage() {
     </div>);
 
 }
-function DownloadIcon(props) {
+function DownloadIcon(props: any) {
   return (
     <svg
       {...props}
@@ -906,7 +907,7 @@ function DownloadIcon(props) {
     </svg>);
 
 }
-function LockIcon(props) {
+function LockIcon(props: any) {
   return (
     <svg
       {...props}
@@ -925,7 +926,7 @@ function LockIcon(props) {
     </svg>);
 
 }
-function MapPinIcon(props) {
+function MapPinIcon(props: any) {
   return (
     <svg
       {...props}

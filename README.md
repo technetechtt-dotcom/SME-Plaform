@@ -53,6 +53,16 @@ No feature should be described as production-ready solely because an API endpoin
 - Added PostgreSQL migration, server startup and targeted integration-test scenarios to CI.
 - Cleaned numerous unused imports and missing icon declarations in legacy pages; **legacy TypeScript issues remain**.
 
+## Dashboard navigation readiness pass
+
+- Replaced dead investor/government mock destinations under the organisation portal with honest **Coming soon** pages and links back to live workflows.
+- Wired organisation profile to real org scope data (removed investor ProfilePage misuse).
+- Replaced mentor training / development / progress mock hubs with PlatformContext-backed live pages; evaluations remain gated until APIs exist.
+- Replaced SME learning hub with catalogue + assignment data; compliance/funding/growth mock workspaces are gated with navigation to working pages.
+- Home widgets (funding marketplace, compliance checklist, AI scorecard, growth tracker, quick actions) now navigate to real destinations.
+- Removed false “2FA enabled” claims from beneficiary profile; sign-out hooks work across portals.
+- `npx tsc --noEmit` is clean after this pass.
+
 ### Important
 
-These are committed source changes, not proof that every UI control works. A deployed browser test covering desktop, tablet and mobile is still required. A clean TypeScript build, live SMTP, storage integrations, production secrets, backups, and full audit/finance tests remain release blockers.
+Demo dashboards (`VITE_DEMO_MODE=true`) are for programme UX demos only. Production traffic must use `VITE_DEMO_MODE=false` with the API portal, HTTPS, SMTP, backups and security review. Payment gateways, MFA, POPIA erasure, and full API migration of remaining modules are still release blockers.

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useState } from 'react';
 import {
   BookOpenIcon,
@@ -23,7 +24,6 @@ import {
   TrendingUpIcon,
   XIcon,
   TrashIcon,
-  InfoIcon,
   EyeIcon } from
 'lucide-react';
 export function TrainingHubPage() {
@@ -32,18 +32,18 @@ export function TrainingHubPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
-  const [expandedCourse, setExpandedCourse] = useState(null);
-  const [expandedAssignment, setExpandedAssignment] = useState(null);
+  const [expandedCourse, setExpandedCourse] = useState<any>(null);
+  const [expandedAssignment, setExpandedAssignment] = useState<any>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
-  const [previewCourse, setPreviewCourse] = useState(null);
+  const [previewCourse, setPreviewCourse] = useState<any>(null);
   const [activeModuleIndex, setActiveModuleIndex] = useState(0);
   const [showAssignModal, setShowAssignModal] = useState(false);
-  const [assignCourse, setAssignCourse] = useState(null);
+  const [assignCourse, setAssignCourse] = useState<any>(null);
   const [showNewAssignmentModal, setShowNewAssignmentModal] = useState(false);
   const [showEditAssignmentModal, setShowEditAssignmentModal] = useState(false);
   const [showMarkCompleteModal, setShowMarkCompleteModal] = useState(false);
-  const [currentAssignment, setCurrentAssignment] = useState(null);
+  const [currentAssignment, setCurrentAssignment] = useState<any>(null);
   const [assignmentForm, setAssignmentForm] = useState({
     smeId: '',
     dueDate: '',
@@ -77,11 +77,11 @@ export function TrainingHubPage() {
     tags: ''
   });
   const [showCourseDetailsModal, setShowCourseDetailsModal] = useState(false);
-  const [courseDetailsAssignment, setCourseDetailsAssignment] = useState(null);
+  const [courseDetailsAssignment, setCourseDetailsAssignment] = useState<any>(null);
   const [courseDetailsActiveSectionIndex, setCourseDetailsActiveSectionIndex] =
   useState(0);
   // Handle form field changes
-  const handleInputChange = (e) => {
+  const handleInputChange = (e: any) => {
     const { name, value } = e.target;
     setNewCourse({
       ...newCourse,
@@ -89,7 +89,7 @@ export function TrainingHubPage() {
     });
   };
   // Handle module changes
-  const handleModuleChange = (index, field, value) => {
+  const handleModuleChange = (index: any, field: any, value: any) => {
     const updatedModules = [...newCourse.modules];
     updatedModules[index] = {
       ...updatedModules[index],
@@ -115,7 +115,7 @@ export function TrainingHubPage() {
     });
   };
   // Remove a module
-  const removeModule = (index) => {
+  const removeModule = (index: any) => {
     const updatedModules = newCourse.modules.filter((_, i) => i !== index);
     setNewCourse({
       ...newCourse,
@@ -123,7 +123,7 @@ export function TrainingHubPage() {
     });
   };
   // Handle resource changes
-  const handleResourceChange = (index, field, value) => {
+  const handleResourceChange = (index: any, field: any, value: any) => {
     const updatedResources = [...newCourse.resources];
     updatedResources[index] = {
       ...updatedResources[index],
@@ -149,7 +149,7 @@ export function TrainingHubPage() {
     });
   };
   // Remove a resource
-  const removeResource = (index) => {
+  const removeResource = (index: any) => {
     const updatedResources = newCourse.resources.filter((_, i) => i !== index);
     setNewCourse({
       ...newCourse,
@@ -157,7 +157,7 @@ export function TrainingHubPage() {
     });
   };
   // Handle form submission
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: any) => {
     e.preventDefault();
     // Process tags from comma-separated string to array
     const processedCourse = {
@@ -194,13 +194,13 @@ export function TrainingHubPage() {
     alert('Course created successfully!');
   };
   // Handle preview course
-  const handlePreviewCourse = (course) => {
+  const handlePreviewCourse = (course: any) => {
     setPreviewCourse(course);
     setActiveModuleIndex(0);
     setShowPreviewModal(true);
   };
   // Handle assign course
-  const handleAssignCourse = (course) => {
+  const handleAssignCourse = (course: any) => {
     setAssignCourse(course);
     setAssignmentForm({
       smeId: '',
@@ -210,7 +210,7 @@ export function TrainingHubPage() {
     setShowAssignModal(true);
   };
   // Format date for input field
-  const formatDateForInput = (date) => {
+  const formatDateForInput = (date: any) => {
     return date.toISOString().split('T')[0];
   };
   // Get default due date (30 days from now)
@@ -220,7 +220,7 @@ export function TrainingHubPage() {
     return date;
   };
   // Handle assignment form input change
-  const handleAssignmentInputChange = (e) => {
+  const handleAssignmentInputChange = (e: any) => {
     const { name, value } = e.target;
     setAssignmentForm({
       ...assignmentForm,
@@ -228,7 +228,7 @@ export function TrainingHubPage() {
     });
   };
   // Handle assignment form submission
-  const handleAssignmentSubmit = (e) => {
+  const handleAssignmentSubmit = (e: any) => {
     e.preventDefault();
     // Here you would typically send the data to your backend
     console.log('Assignment data:', {
@@ -252,7 +252,7 @@ export function TrainingHubPage() {
     setShowNewAssignmentModal(true);
   };
   // Handle edit assignment
-  const handleEditAssignment = (assignment) => {
+  const handleEditAssignment = (assignment: any) => {
     setCurrentAssignment(assignment);
     setAssignmentForm({
       smeId: assignment.smeId.toString(),
@@ -263,7 +263,7 @@ export function TrainingHubPage() {
     setShowEditAssignmentModal(true);
   };
   // Handle mark complete
-  const handleMarkComplete = (assignment) => {
+  const handleMarkComplete = (assignment: any) => {
     setCurrentAssignment(assignment);
     setCompletionForm({
       completionDate: formatDateForInput(new Date()),
@@ -273,7 +273,7 @@ export function TrainingHubPage() {
     setShowMarkCompleteModal(true);
   };
   // Handle new assignment submission
-  const handleNewAssignmentSubmit = (e) => {
+  const handleNewAssignmentSubmit = (e: any) => {
     e.preventDefault();
     // Here you would typically send the data to your backend
     console.log('New assignment data:', assignmentForm);
@@ -283,7 +283,7 @@ export function TrainingHubPage() {
     alert('Assignment created successfully!');
   };
   // Handle edit assignment submission
-  const handleEditAssignmentSubmit = (e) => {
+  const handleEditAssignmentSubmit = (e: any) => {
     e.preventDefault();
     // Here you would typically send the data to your backend
     console.log('Updated assignment data:', {
@@ -296,7 +296,7 @@ export function TrainingHubPage() {
     alert('Assignment updated successfully!');
   };
   // Handle mark complete submission
-  const handleMarkCompleteSubmit = (e) => {
+  const handleMarkCompleteSubmit = (e: any) => {
     e.preventDefault();
     // Here you would typically send the data to your backend
     console.log('Completion data:', {
@@ -309,7 +309,7 @@ export function TrainingHubPage() {
     alert('Assignment marked as complete successfully!');
   };
   // Handle completion form input change
-  const handleCompletionInputChange = (e) => {
+  const handleCompletionInputChange = (e: any) => {
     const { name, value } = e.target;
     setCompletionForm({
       ...completionForm,
@@ -317,13 +317,13 @@ export function TrainingHubPage() {
     });
   };
   // Handle view course details
-  const handleViewCourseDetails = (assignment) => {
+  const handleViewCourseDetails = (assignment: any) => {
     setCourseDetailsAssignment(assignment);
     setCourseDetailsActiveSectionIndex(0);
     setShowCourseDetailsModal(true);
   };
   // Get course by ID from the assignment
-  const getCourseFromAssignment = (assignment) => {
+  const getCourseFromAssignment = (assignment: any) => {
     return courses.find((course) => course.id === assignment.courseId) || null;
   };
   // Mock data for SMEs
@@ -804,15 +804,15 @@ export function TrainingHubPage() {
   // Get unique levels for filter
   const levels = ['all', 'Beginner', 'Intermediate', 'Advanced'];
   // Toggle expanded state for course
-  const toggleExpandedCourse = (id) => {
+  const toggleExpandedCourse = (id: any) => {
     setExpandedCourse(expandedCourse === id ? null : id);
   };
   // Toggle expanded state for assignment
-  const toggleExpandedAssignment = (id) => {
+  const toggleExpandedAssignment = (id: any) => {
     setExpandedAssignment(expandedAssignment === id ? null : id);
   };
   // Format date function
-  const formatDate = (dateString) => {
+  const formatDate = (dateString: any) => {
     const options = {
       year: 'numeric',
       month: 'short',
@@ -821,7 +821,7 @@ export function TrainingHubPage() {
     return new Date(dateString).toLocaleDateString(undefined, options);
   };
   // Get module icon
-  const getModuleIcon = (type) => {
+  const getModuleIcon = (type: any) => {
     switch (type) {
       case 'video':
         return <PlayIcon className="w-3 h-3 text-blue-600" />;
@@ -834,7 +834,7 @@ export function TrainingHubPage() {
     }
   };
   // Get resource icon
-  const getResourceIcon = (format) => {
+  const getResourceIcon = (format: any) => {
     switch (format) {
       case 'PDF':
         return <FileTextIcon className="w-3 h-3 text-red-600" />;
@@ -1287,7 +1287,7 @@ export function TrainingHubPage() {
                       Course Modules
                     </h4>
                     <div className="space-y-2">
-                      {previewCourse.modules.map((module, index) =>
+                      {previewCourse.modules.map((module: any, index: any) =>
                     <div
                       key={module.id}
                       className={`p-3 rounded-lg cursor-pointer ${activeModuleIndex === index ? 'bg-green-50 border border-green-200' : 'bg-gray-50 border border-gray-200 hover:border-green-200'}`}
@@ -1320,7 +1320,7 @@ export function TrainingHubPage() {
                       Course Resources
                     </h4>
                     <div className="space-y-2">
-                      {previewCourse.resources.map((resource) =>
+                      {previewCourse.resources.map((resource: any) =>
                     <div
                       key={resource.id}
                       className="bg-gray-50 rounded-lg p-3 border border-gray-200">

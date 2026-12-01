@@ -24,7 +24,6 @@ import {
   DollarSignIcon,
   ShoppingCartIcon,
   BriefcaseIcon,
-  CalendarIcon,
   ChevronRightIcon,
   AlertCircleIcon,
   ArrowRightIcon } from
@@ -78,7 +77,7 @@ export function GrowthAnalyticsPage() {
     predicted: 225000
   }];
 
-  const employeeData = [
+  const _employeeData = [
   {
     month: 'Jan',
     employees: 12
@@ -115,6 +114,7 @@ export function GrowthAnalyticsPage() {
     month: 'Sep',
     employees: 22
   }];
+  void _employeeData;
 
   const salesData = [
   {
@@ -301,7 +301,7 @@ export function GrowthAnalyticsPage() {
     prediction: '110 by Sep'
   }];
 
-  const getImpactBadgeClass = (impact) => {
+  const getImpactBadgeClass = (impact: any) => {
     switch (impact) {
       case 'high':
         return 'bg-green-100 text-green-800';
@@ -313,7 +313,7 @@ export function GrowthAnalyticsPage() {
         return 'bg-gray-100 text-gray-800';
     }
   };
-  const getTimeframeBadgeClass = (timeframe) => {
+  const getTimeframeBadgeClass = (timeframe: any) => {
     switch (timeframe) {
       case 'short':
         return 'bg-blue-100 text-blue-800';
