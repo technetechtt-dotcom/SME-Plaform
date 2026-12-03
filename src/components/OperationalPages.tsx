@@ -101,7 +101,7 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
   <div className="rounded-lg border overflow-x-auto">
    <table className="w-full min-w-[580px] text-left text-sm">
     <thead className="bg-gray-100"><tr>
-     <th className="p-3">Record</th><th className="p-3">Details</th><th className="p-3">Status</th>{view==='signoffs'&&canApprove&&<th className="p-3">Actions</th>}
+     <th className="p-3">Record</th><th className="p-3">Details</th><th className="p-3">Status</th>{(view==='sessions'||(view==='signoffs'&&canApprove))&&<th className="p-3">Actions</th>}
     </tr></thead>
     <tbody className="divide-y">
      {!busy&&!items.length&&<tr><td colSpan={4} className="p-4 text-gray-500">No records found.</td></tr>}
@@ -109,6 +109,7 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
       <td className="p-3 break-words">{view==='audit'?asText(item.action):view==='sessions'?asText(item.starts_at):view==='returns'?asText(item.period):asText(item.programme_id)}</td>
       <td className="p-3 break-words">{view==='audit'?asText(item.entity):view==='sessions'?asText(item.notes):view==='returns'? `R${Number(item.revenue_cents||0)/100} revenue · ${asText(item.jobs)} jobs`:`R${Number(item.amount_cents||0)/100}`}</td>
       <td className="p-3">{view==='audit'?asText(item.created_at):view==='returns'?'Submitted':asText(item.status)}</td>
+      {view==='sessions'&&<td className="p-3">{item.status==='planned'&&(canApprove||item.mentor_id===currentUserId)&&(['completed','cancelled'] as const).map(status=><button key={status} disabled={busy} className="border rounded p-2 mr-1" onClick={async()=>{try{await api(`/organisations/${tenant}/sessions/${item.id}`,{method:'PATCH',body:JSON.stringify({status})});setRefresh(n=>n+1);}catch(e){setError((e as Error).message);}}}>{status==='completed'?'Complete':'Cancel'}</button>)}</td>}
       {view==='signoffs'&&canApprove&&<td className="p-3">
        {item.status==='requested'&&item.requested_by!==currentUserId?<div className="flex gap-2">
         <button type="button" disabled={busy} className="rounded border px-2 py-1" onClick={()=>void decide(item.id,'approved')}>Approve</button>

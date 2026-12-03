@@ -52,6 +52,10 @@ async function main(){
  assert.equal(application.status,201,JSON.stringify(application.data));
  assert.equal((await call('/organisations/'+a+'/applications/'+application.data.id,{cookie:admin,method:'PATCH',body:{status:'approved'}})).status,200);
  assert.equal((await call('/organisations/'+a+'/applications/'+application.data.id,{cookie:admin,method:'PATCH',body:{status:'review'}})).status,409,'cannot rewind approved application');
+ assert.equal((await call('/organisations/'+a+'/applications/'+application.data.id,{cookie:admin,method:'PATCH',body:{status:'enrolled'}})).status,200);
+ assert.equal((await call('/organisations/'+a+'/enrolments',{cookie:sme})).data.data.length,1);
+ assert.equal((await call('/organisations/'+a+'/enrolments',{cookie:mentor})).data.data.length,0);
+ assert.equal((await call('/organisations/'+b+'/enrolments',{cookie:admin})).status,403);
  const signoff=await call('/organisations/'+a+'/signoffs',{cookie:mentor,method:'POST',body:{programmeId:id,amountCents:5000}});
  assert.equal(signoff.status,201,JSON.stringify(signoff.data));
  const url='/organisations/'+a+'/signoffs/'+signoff.data.id+'/decision';

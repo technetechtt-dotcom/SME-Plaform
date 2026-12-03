@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
+import { EnrolmentPages } from './EnrolmentPages';
 import { Overview } from './Overview';
 import { StaffForms } from './StaffForms';
 import { OperationalPages } from './OperationalPages';
@@ -12,8 +13,8 @@ type Programme = { id: string; name: string; description: string; status: string
 type Task = { id: string; title: string; status: string; due_at: string | null };
 type Application = { id: string; business_name: string; status: string };
 type MemberItem = {id:string;email:string;role:string;active:boolean};
-type View = 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
-const pages: View[] = ['overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit'];
+type View = 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
+const pages: View[] = ['enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit'];
 function pageFromUrl(): View | null {
   const p=window.location.pathname;
   if(p==='/'||p==='/app'||p==='/app/')return 'overview';
@@ -66,7 +67,7 @@ export function ApiPortal() {
   const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
   const staff=admin||active?.role==='mentor';
-  const allowedViews:View[]= ['overview','programmes','tasks','sessions','returns','account',...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View]:[])];
+  const allowedViews:View[]= [...(staff||active?.role==='beneficiary'?['enrolments' as View,'milestones' as View]:[]),'overview','programmes','tasks','sessions','returns','account',...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View]:[])];
   const forbidden=!!tenant&&!allowedViews.includes(view);
   const readUser=useCallback(async()=>{
     try {
@@ -97,7 +98,7 @@ export function ApiPortal() {
     const run=async()=>{
       setBusy(true);setError('');
       try {
-        if(view==='overview'||view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'){setItems([]);return;}
+        if(view==='enrolments'||view==='milestones'||view==='overview'||view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'){setItems([]);return;}
         const endpoint=view==='members'?'users':view==='applications'&&active?.role==='beneficiary'?'my-applications':view;
         const result=await request<{data:typeof items}>(`/organisations/${tenant}/${endpoint}`);
         if(!cancelled)setItems(result.data);
@@ -155,7 +156,7 @@ export function ApiPortal() {
   const updateTaskStatus=async(id:string,status:'submitted'|'returned'|'completed')=>{
     setError('');
     try{
-      await request(`/organisations/${tenant}/tasks/${id}`,{method:'PATCH',body:JSON.stringify({status})});
+      await request(`/organisations/${tenant}/tasks/${id}`,{method:'PATCH',body:JSON.stringify({status,note:window.prompt(status==='submitted'?'Submission evidence or notes':'Review feedback')??undefined})});
       setRefresh(x=>x+1);
     }catch(e){setError((e as Error).message);}
   };
@@ -236,7 +237,7 @@ export function ApiPortal() {
         {!tenant&&<p className="mt-3 text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
       </section>
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
-      {mode==='invite'&&token&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
+      {token&&new URLSearchParams(window.location.search).get('action')==='invite'&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
       {showPlatformAdmin&&isPlatformAdmin&&<PlatformAdminPanel/>}
       {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate('programmes')}>Go to programmes</button></section>}
       {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate('programmes')}>Back to programmes</button></section>}
@@ -245,7 +246,7 @@ export function ApiPortal() {
           className={`rounded px-3 py-2 text-sm capitalize ${view===item?'bg-gray-900 text-white':'bg-white border text-gray-700'}`}>{item}</button>)}
       </nav>
       <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
-        {view==='overview'?<Overview key={`${tenant}:${refresh}`} tenant={tenant} onNavigate={navigate}/>:view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
+        {view==='enrolments'||view==='milestones'?<EnrolmentPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||''} view={view}/>:view==='overview'?<Overview key={`${tenant}:${refresh}`} tenant={tenant} onNavigate={navigate}/>:view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
           ? <OperationalPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||'viewer'} view={view} currentUserId={user.id}/>
           : <>
         <h2 className="text-xl font-semibold capitalize">{view}</h2>
