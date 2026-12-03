@@ -165,6 +165,16 @@ async function main(){
  }
  assert.equal((await call(root+'/enterprise/esd',{cookie:sme})).status,403);
  assert.equal((await call(root+'/enterprise/operations',{cookie:admin})).status,403);
+ const mentorView=await call(root+'/mentoring',{cookie:mentor});assert.equal(mentorView.status,200,JSON.stringify(mentorView.data));assert.ok(mentorView.data.enrolments.some(e=>e.id===enrol.id));
+ assert.equal((await call('/organisations/'+b+'/mentoring',{cookie:mentor})).status,403);
+ assert.equal((await call(root+'/mentoring',{cookie:investor})).status,403);
+ const course=await call(root+'/incubation/modules',{cookie:admin,method:'POST',body:{programmeId:id,title:'Market research',content:'Interview customers',pathway:'incubation',position:1}});assert.equal(course.status,201,JSON.stringify(course.data));
+ assert.equal((await call(root+'/incubation/modules/'+course.data.id+'/publish',{cookie:admin,method:'PATCH',body:{}})).status,200);
+ const assignment=await call(root+'/mentoring/assignments',{cookie:mentor,method:'POST',body:{enrolmentId:enrol.id,moduleId:course.data.id,dueOn:'2099-01-01',instructions:'Complete interviews'}});assert.equal(assignment.status,201,JSON.stringify(assignment.data));
+ const plan=await call(root+'/mentoring/plans',{cookie:mentor,method:'POST',body:{enrolmentId:enrol.id,title:'Customer discovery',objective:'Validate demand',actions:'Interview customers',indicator:'Interview count',baseline:'0',target:'10',dueOn:'2099-01-01'}});assert.equal(plan.status,201,JSON.stringify(plan.data));
+ assert.equal((await call(root+'/mentoring/plans/'+plan.data.id,{cookie:sme,method:'PATCH',body:{status:'completed',note:'Invalid self approval',revision:1}})).status,409);
+ assert.equal((await call(root+'/mentoring/plans/'+plan.data.id,{cookie:sme,method:'PATCH',body:{status:'submitted',note:'Ten interviews completed',revision:1}})).status,200);
+ assert.equal((await call(root+'/mentoring/plans/'+plan.data.id,{cookie:mentor,method:'PATCH',body:{status:'completed',note:'Evidence reviewed',revision:2}})).status,200);
  console.log('Integration checks passed: login, MFA disabled, tenant isolation, publication, applications, maker-checker, idempotency, document quarantine, passport sharing, investor reporting, billing and privacy');
 }
 try{await main();}catch(err){console.error(err);process.exitCode=1;}finally{await pool.end();}

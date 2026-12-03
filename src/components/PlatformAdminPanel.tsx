@@ -32,9 +32,11 @@ export function PlatformAdminPanel(){
  useEffect(()=>{void loadOps();},[loadOps]);
  const privacyAction=async(id:string,action:'review'|'approved'|'refused'|'complete')=>{
   const notes=window.prompt('Decision notes (recorded for audit)')||'';
+  const reference=action==='complete'?window.prompt('Reference to actual fulfilment evidence'):null;
+  if(action==='complete'&&(!reference||!window.confirm('Confirm actual fulfilment and lawful retention review have been completed.')))return;
   setBusy(true);setError('');
   try{
-   if(action==='complete')await api('/platform-admin/privacy-requests/'+id+'/complete',{method:'POST',body:JSON.stringify({decisionNotes:notes})});
+   if(action==='complete')await api('/platform-admin/privacy-requests/'+id+'/complete',{method:'POST',body:JSON.stringify({decisionNotes:notes,fulfilmentReference:reference,retentionReviewed:true,fulfilled:true})});
    else await api('/platform-admin/privacy-requests/'+id,{method:'PATCH',body:JSON.stringify({status:action,decisionNotes:notes})});
    await loadOps();
   }catch(e){setError((e as Error).message);}

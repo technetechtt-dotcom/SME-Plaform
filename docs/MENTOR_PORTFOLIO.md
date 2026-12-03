@@ -1,0 +1,3 @@
+# Mentor and entrepreneur management
+
+Organisations create programmes, invite mentors, approve applications and assign mentors using existing production pages. New mentoring workspace lists scoped enrolments and progress, organisation-wide mentor counts, personalised published module assignments and mentor-authored development plans. Entrepreneurs submit evidence and assigned mentors review or return it. Existing Tasks, Sessions, Milestones and Incubation pages remain the canonical workflows for those records. Course assignments are due-date overlays on published programme modules, not a separate LMS catalogue. Migration 026 and HTTP integration tests must pass before production use.
