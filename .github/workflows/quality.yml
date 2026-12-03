@@ -55,6 +55,8 @@ jobs:
           for f in src/*.js test/*.js; do node --check "$f"; done
       - name: Apply real PostgreSQL migrations
         run: npm run migrate
+      - name: Verify database row-level security under restricted tenant role
+        run: node integration/rls-check.js
       - name: Start API and verify health and access denial
         run: |
           node src/server.js > /tmp/sme-api.log 2>&1 &

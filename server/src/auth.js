@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pool, transaction } from './db.js';
+import { pool, transaction, bindTenant } from './db.js';
 import { token, digest, normaliseEmail, hashPassword, verifyPassword, sessionDays, cookieName, cookieOptions, newTokenExpiry } from './security.js';
 import { configured,generateSecret,seal,open,encodeBase32,matchStep } from './mfa.js';
 import { sendLink } from './email.js';
@@ -32,6 +32,7 @@ export async function requireTenant(request, reply) {
    WHERE m.organisation_id=$1 AND m.user_id=$2 AND m.active=true`, [request.params.orgId,request.user.id]);
   if (!rows[0] || rows[0].status!=='active') return reply.code(403).send({ error: 'Access denied' });
   request.tenant = { id: request.params.orgId, role: rows[0].role };
+  bindTenant(request.tenant.id);
 }
 export function allow(...roles) {
   return async (request, reply) => {

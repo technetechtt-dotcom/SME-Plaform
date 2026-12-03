@@ -3,7 +3,7 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import { pool } from './db.js';
+import { pool,tenantContext } from './db.js';
 import { ZodError } from 'zod';
 import { documentRoutes } from './documents.js';
 import { authRoutes } from './auth.js';
@@ -15,6 +15,7 @@ await app.register(helmet);
 await app.register(cookie);
 await app.register(cors,{origin,credentials:true,methods:['GET','POST','PATCH','DELETE','OPTIONS']});
 await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
+app.addHook('onRequest',(_request,_reply,done)=>tenantContext(done));
 app.addHook('onRequest',async(request,reply)=>{
   if(['POST','PATCH','PUT','DELETE'].includes(request.method)){
     const sent=request.headers.origin;
