@@ -13,7 +13,7 @@ Requires Node.js 22+, PostgreSQL 16+ and an SMTP provider.
 5. `npm test`
 6. Run the authenticated frontend using the root `.env.example` configuration. Frontend deployment must rewrite `/app/*` paths to `index.html` for deep links.
 
-The SQL migration is designed for a **new** database; do not run against production without a backup and a reviewed change plan.
+Migrations must be applied in order; do not run against production without a backup and a reviewed change plan.
 
 ## Implemented foundation
 
@@ -28,7 +28,7 @@ The SQL migration is designed for a **new** database; do not run against product
 
 - Basic email verification, password reset, invited-user sign-up, and invitation creation UI exist, but live SMTP delivery and browser end-to-end tests are not verified.
 - Organisation approval requires bootstrap of a verified platform administrator, followed by approval through the authenticated platform-admin page. Never auto-activate unknown tenants.
-- No MFA, payment gateway, file upload storage, invoices, background workers, billing or subscription plans are implemented. The super-admin console currently covers organisation approval/suspension only.
+- Optional TOTP MFA and encrypted small-file storage are implemented. Payment gateway, invoices, background workers, billing and subscription plans remain outstanding. The super-admin console currently covers organisation approval/suspension only.
 - Many domains requested in the full backlog (learning, evaluations, detailed reporting, compliance, AI, analytics) do not yet have production API coverage.
 - Basic maker-checker restrictions now reject self-approval. Still required: verified milestone evidence, multiple approval levels, anti-fraud controls, full accounting and bank reconciliation.
 - Email delivery must be configured; registration can create a pending account even if mail delivery fails.
@@ -62,4 +62,8 @@ Protect server terminal/database access: anyone able to run the bootstrap script
 
 ## Remaining release blockers
 
-The complete legacy dashboard suite is not API-backed; frontend TypeScript checks still fail on generated legacy pages; a production deployment with real email service, storage, multi-device responsiveness, network boundary checks, backups and security testing has not been validated. Do not process real payments or confidential customer data yet.
+The complete legacy dashboard suite is not API-backed; a production deployment with real email service, storage, multi-device responsiveness, network boundary checks, backups and security testing has not been validated. Do not process real payments or confidential customer data yet.
+
+## Security configuration
+
+Configure independent randomly generated 32-byte hex secrets for DOCUMENT_ENCRYPTION_KEY and MFA_ENCRYPTION_KEY. Never use CI test keys or commit deployment keys. Back up keys separately in an access-controlled secret manager; losing them makes encrypted data unreadable. Private documents are limited to 512 KiB and served as attachments. Signature checks do not replace malware scanning. Do not allow untrusted uploads in a confidential production pilot until scanning and quarantine are operational. Optional MFA supports manual TOTP enrollment and one-time recovery codes. Production privileged-role enforcement remains outstanding.

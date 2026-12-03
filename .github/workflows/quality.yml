@@ -39,6 +39,8 @@ jobs:
       SMTP_HOST: localhost
       SMTP_FROM: noreply@example.test
       PORT: 4000
+      DOCUMENT_ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111'
+      MFA_ENCRYPTION_KEY: '2222222222222222222222222222222222222222222222222222222222222222'
     defaults:
       run:
         working-directory: server
@@ -66,3 +68,16 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/api/auth/me)" = "401"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/api/platform-admin/organisations)" = "401"
           node integration/api-check.js
+          curl --fail --silent http://localhost:4000/ready
+      - name: Verify database backup and restoration on disposable CI database
+        run: |
+          db='${{ job.services.postgres.id }}'
+          docker exec "$db" pg_dump -U postgres -Fc -f /tmp/sme-ci.dump sme_platform_test
+          docker exec "$db" createdb -U postgres sme_restore_test
+          docker exec "$db" pg_restore -U postgres -d sme_restore_test --exit-on-error /tmp/sme-ci.dump
+          for table in organisations enrolments development_milestones private_documents privacy_requests users; do
+            original=$(docker exec "$db" psql -U postgres -d sme_platform_test -Atc "SELECT count(*) FROM $table")
+            restored=$(docker exec "$db" psql -U postgres -d sme_restore_test -Atc "SELECT count(*) FROM $table")
+            test "$original" = "$restored"
+          done
+          docker exec "$db" rm -f /tmp/sme-ci.dump
