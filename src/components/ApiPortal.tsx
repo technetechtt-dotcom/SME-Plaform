@@ -10,6 +10,7 @@ import { DocumentsPage } from './DocumentsPage';
 import { EnrolmentPages } from './EnrolmentPages';
 import { Overview } from './Overview';
 import { StaffForms } from './StaffForms';
+import { IncubationPanel } from './IncubationPanel';
 import { OperationalPages } from './OperationalPages';
 import {
   BillingPanel, InvestorPanel, OnboardingPanel, PassportsPanel,
@@ -23,11 +24,11 @@ type Task = { id: string; title: string; status: string; due_at: string | null; 
 type Application = { id: string; business_name: string; status: string };
 type MemberItem = {id:string;email:string;role:string;active:boolean};
 type View = 'investment' | 'institutional' | 'impact-report' | 'milestone-evidence' | 'growth-passport' | 'documents' | 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit'
-  | 'investor-hub' | 'passports' | 'billing' | 'support' | 'onboarding';
-const pages: View[] = ['investment','institutional','impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit','investor-hub','passports','billing','support','onboarding'];
-const moduleViews: View[] = ['investor-hub','passports','billing','support','onboarding'];
+  | 'investor-hub' | 'passports' | 'billing' | 'support' | 'onboarding' | 'incubation';
+const pages: View[] = ['investment','institutional','impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit','investor-hub','passports','billing','support','onboarding','incubation'];
+const moduleViews: View[] = ['investor-hub','passports','billing','support','onboarding','incubation'];
 const navGroups: Array<{ label: string; views: View[] }> = [
-  { label: 'Workspace', views: ['overview', 'programmes', 'tasks', 'applications', 'enrolments', 'milestones'] },
+  { label: 'Workspace', views: ['overview', 'programmes', 'incubation', 'tasks', 'applications', 'enrolments', 'milestones'] },
   { label: 'Evidence & growth', views: ['documents', 'milestone-evidence', 'growth-passport', 'passports', 'returns', 'sessions', 'signoffs'] },
   { label: 'Investor', views: ['investment', 'investor-hub', 'institutional', 'impact-report'] },
   { label: 'Operations', views: ['members', 'audit'] },
@@ -35,6 +36,7 @@ const navGroups: Array<{ label: string; views: View[] }> = [
   { label: 'Account', views: ['account'] }
 ];
 const viewLabels: Partial<Record<View, string>> = {
+  incubation: 'Incubation & development',
   'investor-hub': 'Due-diligence hub', passports: 'Passport sharing', billing: 'Billing & branding',
   support: 'Support', onboarding: 'Onboarding', 'growth-passport': 'Growth Passport',
   'milestone-evidence': 'Milestone evidence', 'impact-report': 'Impact report'
@@ -93,7 +95,7 @@ export function ApiPortal() {
   const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
   const staff=admin||active?.role==='mentor';
-  const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account','support','onboarding',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View,'investor-hub' as View,'billing' as View]:[]),...(admin||active?.role==='beneficiary'?['passports' as View]:[])];
+  const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['incubation' as View,'enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account','support','onboarding',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View,'investor-hub' as View,'billing' as View]:[]),...(admin||active?.role==='beneficiary'?['passports' as View]:[])];
   const forbidden=!!tenant&&!allowedViews.includes(view);
   const home:View=active?.role==='investor'?'investment':active?.role==='government'?'institutional':'overview';
   useEffect(()=>{if(tenant&&view==='overview'&&home!=='overview'){setView(home);window.history.replaceState(null,'','/app/'+home);}},[tenant,view,home]);
@@ -302,6 +304,7 @@ export function ApiPortal() {
       <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
         {moduleViews.includes(view)?<>
         <h2 className="text-xl font-semibold">{viewLabels[view]||view}</h2>
+        {view==='incubation'&&<IncubationPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='investor-hub'&&<InvestorPanel key={`${tenant}:${refresh}`} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='passports'&&<PassportsPanel key={`${tenant}:${refresh}`} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='billing'&&<BillingPanel key={`${tenant}:${refresh}`} tenant={tenant}/>}
