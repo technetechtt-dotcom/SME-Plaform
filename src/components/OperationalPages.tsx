@@ -24,6 +24,8 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
  const [jobs,setJobs]=useState('0');
  const [programmeId,setProgrammeId]=useState('');
  const [amount,setAmount]=useState('');
+ const [evidence,setEvidence]=useState<Array<{id:string;title:string;programme_id:string;status:string}>>([]);
+ const [evidenceId,setEvidenceId]=useState('');const [conflict,setConflict]=useState(false);
  const canApprove=['owner','admin'].includes(role);
  const canSubmitReturns=role==='beneficiary';
  const canRequestSignoff=['owner','admin','mentor'].includes(role);
@@ -44,6 +46,7 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
     const list=(r.data||[]).filter((p:{status:string})=>p.status==='published');
     setProgrammes(list);setProgrammeId(list[0]?.id||'');
   }).catch(e=>{if(!cancelled)setError((e as Error).message);});
+  api(`/organisations/${tenant}/milestone-evidence`).then(r=>{if(!cancelled)setEvidence((r.data||[]).filter((v:{status:string})=>v.status==='approved'));}).catch(e=>{if(!cancelled)setError((e as Error).message);});
   return()=>{cancelled=true};
  },[tenant,view]);
  const submitReturn=async(e:FormEvent)=>{
@@ -60,7 +63,7 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
   const cents=Math.round(Number(amount)*100);
   if(!Number.isSafeInteger(cents)||cents<=0){setError('Enter a positive amount.');setBusy(false);return;}
   try{
-   await api(`/organisations/${tenant}/signoffs`,{method:'POST',body:JSON.stringify({programmeId,amountCents:cents})});
+   await api(`/organisations/${tenant}/signoffs`,{method:'POST',body:JSON.stringify({programmeId,evidenceId,amountCents:cents,conflictDeclaration:'no_known_conflict'})});
    setAmount('');setNotice('Signoff requested. A different authorised person must approve it.');setRefresh(n=>n+1);
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  };
@@ -91,12 +94,14 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
   </form>}
   {view==='signoffs'&&canRequestSignoff&&<form onSubmit={requestSignoff} className="rounded-lg border p-4 space-y-3">
    <h3 className="font-semibold">Request milestone approval</h3>
-   <label className="block text-sm">Programme<select className="mt-1 w-full border rounded p-2" value={programmeId} onChange={e=>setProgrammeId(e.target.value)} required>
+   <label className="block text-sm">Programme<select className="mt-1 w-full border rounded p-2" value={programmeId} onChange={e=>{setProgrammeId(e.target.value);setEvidenceId('');}} required>
      {programmes.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
    </select></label>
+   <label className="block text-sm">Approved milestone evidence<select required value={evidenceId} onChange={e=>setEvidenceId(e.target.value)} className="block w-full border rounded p-2"><option value="">Select evidence</option>{evidence.filter(v=>v.programme_id===programmeId).map(v=><option key={v.id} value={v.id}>{v.title}</option>)}</select></label>
+   <label className="flex items-center gap-2"><input type="checkbox" required checked={conflict} onChange={e=>setConflict(e.target.checked)}/> I declare no known conflict of interest.</label>
    <label className="block text-sm">Amount (ZAR)<input className="mt-1 block w-full border rounded p-2" required type="number" min=".01" step=".01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
    {!programmes.length&&<p className="text-sm text-amber-700">A published programme is required.</p>}
-   <button disabled={busy||!programmeId} className="rounded bg-gray-900 text-white px-4 py-2 disabled:opacity-50">Request approval</button>
+   <button disabled={busy||!programmeId||!evidenceId||!conflict} className="rounded bg-gray-900 text-white px-4 py-2 disabled:opacity-50">Request approval</button>
   </form>}
   <div className="rounded-lg border overflow-x-auto">
    <table className="w-full min-w-[580px] text-left text-sm">

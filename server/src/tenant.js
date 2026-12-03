@@ -250,19 +250,21 @@ export async function tenantRoutes(app) {
   app.get('/organisations/:orgId/signoffs',{preHandler:requireStaff},async request=>{
     const staff=['owner','admin'].includes(request.tenant.role);
     const q=paging(request);
-    const {rows}=await pool.query(`SELECT id,programme_id,amount_cents,status,requested_by,decided_by,decided_at,created_at
+    const {rows}=await pool.query(`SELECT id,programme_id,amount_cents,status,requested_by,decided_by,decided_at,created_at,evidence_id,conflict_declaration
        FROM milestone_signoffs WHERE organisation_id=$1 AND ($2::boolean OR requested_by=$3)
        ORDER BY created_at DESC LIMIT $4 OFFSET $5`,
        [request.tenant.id,staff,request.user.id,q.limit,q.offset]);
     return {data:rows,page:q.page,limit:q.limit};
   });
   app.post('/organisations/:orgId/signoffs',{preHandler:requireStaff},async(request,reply)=>{
-    const data=z.object({programmeId:uuid,amountCents:z.number().int().min(1).max(1000000000000)}).parse(request.body);
-    const {rows}=await pool.query(`INSERT INTO milestone_signoffs(organisation_id,programme_id,amount_cents,requested_by)
-      SELECT $1,p.id,$3,$4 FROM programmes p WHERE p.id=$2 AND p.organisation_id=$1 AND p.status='published' RETURNING *`,
-      [request.tenant.id,data.programmeId,data.amountCents,request.user.id]);
-    if(!rows[0])return reply.code(404).send({error:'Programme not found'});
-    return reply.code(201).send(rows[0]);
+    const data=z.object({programmeId:uuid,evidenceId:uuid,amountCents:z.number().int().min(1).max(1000000000000),conflictDeclaration:z.literal('no_known_conflict')}).parse(request.body);
+    const row=await transaction(async client=>{
+      const {rows:[v]}=await client.query(`SELECT v.id FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id JOIN enrolments e ON e.id=m.enrolment_id JOIN programmes p ON p.id=e.programme_id WHERE v.organisation_id=$1 AND v.id=$2 AND p.id=$3 AND p.status='published' AND m.status='completed' AND v.status='approved' AND ($4::boolean OR e.mentor_id=$5) FOR SHARE OF v,m,e,p`,[request.tenant.id,data.evidenceId,data.programmeId,['owner','admin'].includes(request.tenant.role),request.user.id]);
+      if(!v)return null;
+      const {rows:[result]}=await client.query('INSERT INTO milestone_signoffs(organisation_id,programme_id,amount_cents,requested_by,evidence_id,conflict_declaration) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[request.tenant.id,data.programmeId,data.amountCents,request.user.id,data.evidenceId,data.conflictDeclaration]);await audit(client,request,'signoff.requested','signoff',result.id,{evidenceId:data.evidenceId});return result;
+    });
+    if(!row)return reply.code(409).send({error:'Approved evidence for an assigned active programme required'});
+    return reply.code(201).send(row);
   });
   app.post('/organisations/:orgId/signoffs/:id/decision',{preHandler:requireAdmin},async(request,reply)=>{
     const data=z.object({decision:z.enum(['approved','rejected'])}).parse(request.body);
@@ -274,6 +276,8 @@ export async function tenantRoutes(app) {
       if(signoff.status!=='requested')return {error:'Already processed',code:409};
       if(signoff.requested_by===request.user.id)return {error:'Requester cannot approve their own signoff',code:403};
       if(data.decision==='approved') {
+        if(!signoff.evidence_id)return {error:'Legacy request has no verified evidence; reject and resubmit',code:409};
+        const {rows:[evidence]}=await client.query("SELECT v.id FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id WHERE v.id=$1 AND v.organisation_id=$2 AND v.status='approved' AND m.status='completed' FOR SHARE OF v,m",[signoff.evidence_id,request.tenant.id]);if(!evidence)return {error:'Evidence is no longer eligible',code:409};
         const {rows:budget}=await client.query('SELECT budget_cents,status FROM programmes WHERE id=$1 AND organisation_id=$2 FOR UPDATE',[signoff.programme_id,request.tenant.id]);
         if(budget[0]?.status!=='published')return {error:'Programme is not active',code:409};
         const {rows:total}=await client.query('SELECT COALESCE(SUM(amount_cents),0)::bigint AS amount FROM ledger_entries WHERE organisation_id=$1 AND signoff_id IN (SELECT id FROM milestone_signoffs WHERE programme_id=$2)',[request.tenant.id,signoff.programme_id]);

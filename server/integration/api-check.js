@@ -71,13 +71,20 @@ async function main(){
  const session=await call(root+'/sessions',{cookie:mentor,method:'POST',body:{mentorId,beneficiaryId:smeId,startsAt:new Date().toISOString()}});
  assert.equal(session.status,201,JSON.stringify(session.data));
  assert.equal((await call(root+'/sessions/'+session.data.id,{cookie:mentor,method:'PATCH',body:{status:'completed'}})).status,200);
- const signoff=await call('/organisations/'+a+'/signoffs',{cookie:mentor,method:'POST',body:{programmeId:id,amountCents:5000}});
+ const observation=await call(root+'/growth-observations',{cookie:sme,method:'POST',body:{enrolmentId:enrol.id,period:'2026-01-01',kind:'baseline',revenueCents:10000,expensesCents:5000,employees:2}});
+ assert.equal(observation.status,201,JSON.stringify(observation.data));
+ assert.equal((await call(root+'/growth-observations/'+observation.data.id+'/review',{cookie:mentor,method:'PATCH',body:{note:'Reviewed records'}})).status,200);
+ const doc=await call(root+'/documents',{cookie:sme,method:'POST',body:{filename:'test.pdf',mimeType:'application/pdf',content:Buffer.from('%PDF-1.4 synthetic CI fixture').toString('base64')}});
+ assert.equal(doc.status,201,JSON.stringify(doc.data));
+ async function makeEvidence(title){const m=await call(root+'/milestones',{cookie:mentor,method:'POST',body:{enrolmentId:enrol.id,title,description:'Test evidence milestone'}});assert.equal(m.status,201,JSON.stringify(m.data));const ev=await call(root+'/milestone-evidence',{cookie:sme,method:'POST',body:{milestoneId:m.data.id,documentId:doc.data.id,note:'Synthetic evidence'}});assert.equal(ev.status,201,JSON.stringify(ev.data));assert.equal((await call(root+'/milestone-evidence/'+ev.data.id,{cookie:mentor,method:'PATCH',body:{status:'approved',note:'Test review'}})).status,200);return ev.data.id;}
+ const evidenceId=await makeEvidence('First milestone'),secondEvidenceId=await makeEvidence('Second milestone');
+ const signoff=await call('/organisations/'+a+'/signoffs',{cookie:mentor,method:'POST',body:{programmeId:id,evidenceId,amountCents:5000,conflictDeclaration:'no_known_conflict'}});
  assert.equal(signoff.status,201,JSON.stringify(signoff.data));
  const url='/organisations/'+a+'/signoffs/'+signoff.data.id+'/decision';
  assert.equal((await call(url,{cookie:mentor,method:'POST',body:{decision:'approved'}})).status,403,'mentor cannot approve');
  assert.equal((await call(url,{cookie:admin,method:'POST',body:{decision:'approved'}})).status,200,'admin approval');
  assert.equal((await call(url,{cookie:admin,method:'POST',body:{decision:'approved'}})).status,409,'duplicate approval rejected');
- const own=await call('/organisations/'+a+'/signoffs',{cookie:admin,method:'POST',body:{programmeId:id,amountCents:500}});
+ const own=await call('/organisations/'+a+'/signoffs',{cookie:admin,method:'POST',body:{programmeId:id,evidenceId:secondEvidenceId,amountCents:500,conflictDeclaration:'no_known_conflict'}});
  assert.equal(own.status,201);
  assert.equal((await call('/organisations/'+a+'/signoffs/'+own.data.id+'/decision',{cookie:admin,method:'POST',body:{decision:'approved'}})).status,403,'maker cannot approve own signoff');
  const {rows}=await pool.query('SELECT COUNT(*)::int AS count, COALESCE(SUM(amount_cents),0)::bigint AS total FROM ledger_entries WHERE organisation_id=$1',[a]);

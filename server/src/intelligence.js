@@ -36,4 +36,16 @@ export async function intelligenceRoutes(app){
  const d=z.object({status:z.enum(['active','completed','cancelled']),outcome:note}).parse(r.body);
  const row=await transaction(async c=>{const {rows:[g]}=await c.query(`UPDATE growth_interventions g SET status=$6,outcome_note=$7 FROM enrolments e WHERE g.organisation_id=$1 AND e.id=g.enrolment_id AND ${access} AND g.id=$5 AND ((g.status='planned' AND $6 IN ('active','cancelled')) OR (g.status='active' AND $6 IN ('completed','cancelled'))) RETURNING g.*`,[...args(r),id.parse(r.params.id),d.status,d.outcome]);if(g)await audit(c,r,'intervention.'+d.status,'intervention',g.id);return g;});if(!row)return reply.code(409).send({error:'Invalid intervention transition'});return row;
  });
+
+ app.get(base+'/milestone-evidence',{preHandler:requireTenant},async r=>{
+ const {rows}=await pool.query(`SELECT v.*,m.title,e.programme_id,p.name AS programme_name,d.filename FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id JOIN enrolments e ON e.id=m.enrolment_id JOIN programmes p ON p.id=e.programme_id JOIN private_documents d ON d.id=v.document_id WHERE v.organisation_id=$1 AND ${access} ORDER BY v.created_at DESC LIMIT 200`,args(r));return {data:rows};
+ });
+ app.post(base+'/milestone-evidence',{preHandler:allow('beneficiary')},async(r,reply)=>{
+ const d=z.object({milestoneId:id,documentId:id,note}).parse(r.body);
+ const row=await transaction(async c=>{const {rows:[v]}=await c.query(`INSERT INTO milestone_evidence(organisation_id,milestone_id,submitted_by,document_id,note) SELECT $1,m.id,$2,$4,$5 FROM development_milestones m JOIN enrolments e ON e.id=m.enrolment_id JOIN private_documents d ON d.id=$4 AND d.organisation_id=$1 AND d.owner_id=$2 WHERE m.organisation_id=$1 AND m.id=$3 AND e.beneficiary_id=$2 RETURNING *`,[r.tenant.id,r.user.id,d.milestoneId,d.documentId,d.note]);if(v)await audit(c,r,'evidence.submitted','milestone_evidence',v.id);return v;});if(!row)return reply.code(404).send({error:'Milestone or owned document not found'});return reply.code(201).send(row);
+ });
+ app.patch(base+'/milestone-evidence/:id',{preHandler:staff},async(r,reply)=>{
+ const d=z.object({status:z.enum(['approved','returned']),note}).parse(r.body);
+ const row=await transaction(async c=>{const {rows:[v]}=await c.query(`UPDATE milestone_evidence v SET status=$6,review_note=$7,reviewed_by=$2,reviewed_at=now() FROM development_milestones m JOIN enrolments e ON e.id=m.enrolment_id WHERE v.organisation_id=$1 AND v.milestone_id=m.id AND ${access} AND v.id=$5 AND v.status='submitted' AND v.submitted_by<>$2 RETURNING v.*`,[...args(r),id.parse(r.params.id),d.status,d.note]);if(v){if(d.status==='approved')await c.query("UPDATE development_milestones SET status='completed' WHERE id=$1 AND organisation_id=$2",[v.milestone_id,r.tenant.id]);await audit(c,r,'evidence.'+d.status,'milestone_evidence',v.id);}return v;});if(!row)return reply.code(409).send({error:'Evidence unavailable or invalid transition'});return row;
+ });
 }
