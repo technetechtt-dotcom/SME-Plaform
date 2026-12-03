@@ -1,0 +1,3 @@
+# Advanced ecosystem
+
+Migration 023 adds provider-published professional, equipment, facility and partnership listings; consent-based request and decision tracking; beneficiary research, IP and export progress records with revision checks. Published directory opt-in is required. No booking, payment, patent filing or export approval occurs. Test cross-tenant permissions and concurrent requests before rollout.
