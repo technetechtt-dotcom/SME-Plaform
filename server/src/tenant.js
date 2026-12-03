@@ -20,6 +20,20 @@ function paging(request) {
   return { ...q,offset:(q.page-1)*q.limit };
 }
 export async function tenantRoutes(app) {
+  app.get('/organisations/:orgId/overview',{preHandler:requireTenant},async request=>{
+    const org=request.tenant.id, user=request.user.id, role=request.tenant.role;
+    const admin=['owner','admin'].includes(role);
+    const {rows:[metrics]}=await pool.query(`SELECT
+      (SELECT count(*) FROM programmes WHERE organisation_id=$1 AND ($3::boolean OR status='published')) AS programmes,
+      (SELECT count(*) FROM applications WHERE organisation_id=$1 AND ($3::boolean OR applicant_id=$2) AND status='enrolled') AS enrolled,
+      (SELECT count(*) FROM tasks WHERE organisation_id=$1 AND ($3::boolean OR assignee_id=$2) AND status IN ('assigned','returned')) AS open_tasks,
+      (SELECT count(*) FROM tasks WHERE organisation_id=$1 AND ($3::boolean OR assignee_id=$2) AND status='completed') AS completed_tasks,
+      (SELECT count(*) FROM mentor_sessions WHERE organisation_id=$1 AND ($3::boolean OR mentor_id=$2 OR beneficiary_id=$2)) AS sessions,
+      (SELECT count(*) FROM monthly_returns WHERE organisation_id=$1 AND ($3::boolean OR user_id=$2)) AS returns,
+      (SELECT COALESCE(sum(budget_cents),0) FROM programmes WHERE organisation_id=$1 AND $3::boolean) AS budget_cents,
+      (SELECT COALESCE(sum(amount_cents),0) FROM ledger_entries WHERE organisation_id=$1 AND $3::boolean) AS approved_cents`,[org,user,admin]);
+    return {role,metrics};
+  });
   app.get('/organisations/:orgId', {preHandler:requireTenant},async request=>{
     const {rows}=await pool.query('SELECT id,name,slug,status,created_at FROM organisations WHERE id=$1',[request.tenant.id]);
     return {organisation:rows[0],role:request.tenant.role};

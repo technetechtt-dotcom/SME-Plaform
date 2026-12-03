@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
+import { Overview } from './Overview';
 import { StaffForms } from './StaffForms';
 import { OperationalPages } from './OperationalPages';
 
@@ -11,11 +12,11 @@ type Programme = { id: string; name: string; description: string; status: string
 type Task = { id: string; title: string; status: string; due_at: string | null };
 type Application = { id: string; business_name: string; status: string };
 type MemberItem = {id:string;email:string;role:string;active:boolean};
-type View = 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
-const pages: View[] = ['programmes','tasks','applications','members','account','sessions','returns','signoffs','audit'];
+type View = 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
+const pages: View[] = ['overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit'];
 function pageFromUrl(): View | null {
   const p=window.location.pathname;
-  if(p==='/'||p==='/app'||p==='/app/')return 'programmes';
+  if(p==='/'||p==='/app'||p==='/app/')return 'overview';
   if(!p.startsWith('/app/'))return null;
   const value=p.substring('/app/'.length);
   return pages.includes(value as View)?value as View:null;
@@ -39,7 +40,7 @@ export function ApiPortal() {
   const [user,setUser]=useState<User|null>(null);
   const [members,setMembers]=useState<Member[]>([]);
   const [tenant,setTenant]=useState<string>('');
-  const [view,setView]=useState<View>(pageFromUrl()||'programmes');
+  const [view,setView]=useState<View>(pageFromUrl()||'overview');
   const [routeMissing,setRouteMissing]=useState(!pageFromUrl());
   const [isPlatformAdmin,setIsPlatformAdmin]=useState(false);
   const [showPlatformAdmin,setShowPlatformAdmin]=useState(false);
@@ -65,7 +66,7 @@ export function ApiPortal() {
   const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
   const staff=admin||active?.role==='mentor';
-  const allowedViews:View[]= ['programmes','tasks','sessions','returns','account',...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View]:[])];
+  const allowedViews:View[]= ['overview','programmes','tasks','sessions','returns','account',...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View]:[])];
   const forbidden=!!tenant&&!allowedViews.includes(view);
   const readUser=useCallback(async()=>{
     try {
@@ -96,7 +97,7 @@ export function ApiPortal() {
     const run=async()=>{
       setBusy(true);setError('');
       try {
-        if(view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'){setItems([]);return;}
+        if(view==='overview'||view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'){setItems([]);return;}
         const endpoint=view==='members'?'users':view==='applications'&&active?.role==='beneficiary'?'my-applications':view;
         const result=await request<{data:typeof items}>(`/organisations/${tenant}/${endpoint}`);
         if(!cancelled)setItems(result.data);
@@ -227,7 +228,7 @@ export function ApiPortal() {
       {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-800">{notice}</p>}
       <section className="bg-white rounded-lg border p-4">
         <label className="block text-sm font-medium">Organisation
-          <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);navigate('programmes');}} className="mt-2 w-full rounded-md border p-2">
+          <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);navigate('overview');}} className="mt-2 w-full rounded-md border p-2">
             {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
             {!memberships.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
           </select>
@@ -244,7 +245,7 @@ export function ApiPortal() {
           className={`rounded px-3 py-2 text-sm capitalize ${view===item?'bg-gray-900 text-white':'bg-white border text-gray-700'}`}>{item}</button>)}
       </nav>
       <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
-        {view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
+        {view==='overview'?<Overview key={`${tenant}:${refresh}`} tenant={tenant} onNavigate={navigate}/>:view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
           ? <OperationalPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||'viewer'} view={view} currentUserId={user.id}/>
           : <>
         <h2 className="text-xl font-semibold capitalize">{view}</h2>
