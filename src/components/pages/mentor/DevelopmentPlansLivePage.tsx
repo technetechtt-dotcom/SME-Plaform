@@ -31,7 +31,7 @@ export function DevelopmentPlansLivePage() {
   );
 
   if (selectedId) {
-    return <ViewDevelopmentPlanPage onBack={() => setSelectedId(null)} />;
+    return <ViewDevelopmentPlanPage plan={plans.find(p => p.id === selectedId)} onBack={() => setSelectedId(null)} />;
   }
 
   return (
