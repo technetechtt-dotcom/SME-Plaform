@@ -17,7 +17,7 @@ Or run everything with Docker: `docker compose up --build` from the repository r
 ## Security model
 
 - **Authentication:** Argon2id passwords, email verification/reset tokens, revocable opaque HTTP-only cookie sessions, account lockout, session rotation.
-- **Mandatory MFA:** platform admins and organisation owners/admins must enrol TOTP MFA (RFC 6238). Secrets are AES-256-GCM sealed with `MFA_ENCRYPTION_KEY`; recovery codes are hashed and single-use; enrolment is enforced by `403 MFA_SETUP_REQUIRED` on every tenant/admin route until complete, and enrolled users prove possession at sign-in. See `docs/TENANT_ISOLATION.md` and `docs/RELEASE_OPERATIONS.md` in the repository root.
+- **MFA (currently disabled):** TOTP MFA (RFC 6238) for platform admins and organisation owners/admins is implemented — secrets are AES-256-GCM sealed with `MFA_ENCRYPTION_KEY`, recovery codes are hashed and single-use — but it is switched off by default: `MFA_ENABLED` must be set to `true` before enrolment is enforced by `403 MFA_SETUP_REQUIRED` on tenant/admin routes or a code is checked at sign-in. While disabled, `/auth/mfa/setup|enable` return 404 and `/auth/me` reports `mfa.required: false`.
 - **Tenancy:** membership-checked tenant context on every `/organisations/:orgId/*` route; the server-side tenant id (never the URL parameter) scopes all queries. Tenant transactions switch to the restricted `edp_tenant` role with row-level policies keyed to `edp.tenant_id`; the production-platform modules additionally set `app.organisation_id` for their policies (migrations 004/012).
 - **Database privilege separation:** roles `edp_tenant` (in-transaction tenant access), `sme_runtime` (API runtime login), `sme_readonly` (reporting, column-restricted on users/documents), `sme_platform_operator` (platform admin/privacy). Point `DATABASE_RUNTIME_URL`, `DATABASE_READONLY_URL`, `DATABASE_ADMIN_URL` at logins inheriting these roles in deployed environments; unset values fall back to `DATABASE_URL` locally. Creating the logins — and granting `edp_tenant` membership to the runtime login — is a DBA task at deploy time.
 - **Documents:** uploads (≤10 MB, allowlist with magic-byte checks for PDF/PNG/JPEG) are malware-scanned before AES-256-GCM encrypted storage — EICAR/executable heuristics plus optional ClamAV INSTREAM (`CLAMAV_HOST`, fail-closed with `CLAMAV_REQUIRED=true`). Non-clean files are quarantined: not downloadable (423), not approvable as milestone evidence or in due diligence. Deletes wipe ciphertext.
@@ -27,7 +27,7 @@ Or run everything with Docker: `docker compose up --build` from the repository r
 ## Route map (all under `/api`)
 
 - Auth: `/auth/login|logout|refresh|me|register-organisation|register-invited|consume-token|forgot-password|resend-verification|export|request-deletion`
-- MFA: `/auth/mfa/status|setup|enable`
+- MFA (only active with `MFA_ENABLED=true`): `/auth/mfa/status|setup|enable`
 - Tenant: `/organisations/:orgId/programmes|applications|enrolments|milestones|tasks|sessions|returns|signoffs|audit|users|overview|invitations`
 - Documents: `POST/GET /organisations/:orgId/documents`, `GET …/documents/:id/download`, `POST …/documents/:id/release`, `DELETE …/documents/:id`
 - Evidence & growth: `/organisations/:orgId/growth-passport|growth-observations|interventions|milestone-evidence|impact-report`
@@ -42,7 +42,7 @@ There is intentionally **no public self-service super-admin registration**.
 
 1. Run migrations, register a real account and verify its email.
 2. In an authorised server terminal: `PLATFORM_ADMIN_EMAIL=admin@example.com node --env-file=.env src/bootstrap-admin.js`
-3. Sign in; the account must complete MFA enrolment before the **Platform administration** console unlocks.
+3. Sign in; the **Platform administration** console is available immediately (if MFA is re-enabled with `MFA_ENABLED=true`, the account must complete MFA enrolment first).
 
 Protect server terminal/database access: anyone able to run the bootstrap script with a writable database could grant platform-admin privileges.
 

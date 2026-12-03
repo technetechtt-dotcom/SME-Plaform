@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { pool, transaction, bindTenant } from './db.js';
 import { token, digest, normaliseEmail, hashPassword, verifyPassword, sessionDays, cookieName, cookieOptions, newTokenExpiry } from './security.js';
-import { configured,generateSecret,seal,open,encodeBase32,matchStep } from './mfa.js';
+import { configured,enabled as mfaEnabled,generateSecret,seal,open,encodeBase32,matchStep } from './mfa.js';
 import { sendLink } from './email.js';
 const email = z.email().max(254);
 const password = z.string().min(12).max(128);
@@ -34,11 +34,12 @@ async function resolveTenant(request, reply) {
   if (!rows[0] || rows[0].status!=='active') return reply.code(403).send({ error: 'Access denied' });
   request.tenant = { id: request.params.orgId, role: rows[0].role };
   bindTenant(request.tenant.id);
-  // Mandatory MFA: owners and admins must be enrolled before any tenant
-  // access. Enrolment itself happens through /auth/mfa/* (session-only), and
-  // enrolled users prove possession at login, so an unenrolled privileged
-  // session is the only state that can reach this point.
-  if (['owner','admin'].includes(request.tenant.role) && !request.user.mfa_enrolled) {
+  // Mandatory MFA (only while MFA_ENABLED=true; MFA is currently off):
+  // owners and admins must be enrolled before any tenant access. Enrolment
+  // itself happens through /auth/mfa/* (session-only), and enrolled users
+  // prove possession at login, so an unenrolled privileged session is the
+  // only state that can reach this point.
+  if (mfaEnabled() && ['owner','admin'].includes(request.tenant.role) && !request.user.mfa_enrolled) {
     return reply.code(403).send({
       error: 'Multi-factor authentication enrolment is required for privileged accounts',
       code: 'MFA_SETUP_REQUIRED'
@@ -105,7 +106,7 @@ export async function authRoutes(app) {
       return reply.code(401).send({error:'Invalid credentials or account unavailable'});
     }
     if(!user.verified_at) return reply.code(403).send({error:'Email verification required'});
-    if(user.mfa_secret){
+    if(mfaEnabled() && user.mfa_secret){
       if(!configured())return reply.code(503).send({error:'Account security configuration unavailable'});
       if(!data.otp)return reply.code(401).send({error:'Authenticator or recovery code required',mfaRequired:true});
       const ok=await transaction(async client=>{const {rows:[u]}=await client.query('SELECT mfa_secret,mfa_last_step FROM users WHERE id=$1 FOR UPDATE',[user.id]);if(!u?.mfa_secret)return false;const step=matchStep(open(u.mfa_secret),data.otp,u.mfa_last_step);if(step!==null){await client.query('UPDATE users SET mfa_last_step=$2 WHERE id=$1',[user.id,step]);return true;}const recovery=await client.query('DELETE FROM mfa_recovery_codes WHERE user_id=$1 AND code_hash=$2 RETURNING code_hash',[user.id,digest(data.otp)]);return recovery.rowCount===1;});
@@ -116,8 +117,9 @@ export async function authRoutes(app) {
     await audit(null,user.id,'auth.login');
     return { user:{id:user.id,email:user.email} };
   });
-  app.get('/auth/mfa/status',{preHandler:requireUser},async request=>{const {rows:[u]}=await pool.query('SELECT mfa_secret IS NOT NULL AS enabled FROM users WHERE id=$1',[request.user.id]);return {enabled:u.enabled,available:configured()};});
+  app.get('/auth/mfa/status',{preHandler:requireUser},async request=>{const {rows:[u]}=await pool.query('SELECT mfa_secret IS NOT NULL AS enabled FROM users WHERE id=$1',[request.user.id]);return {enabled:u.enabled,available:mfaEnabled()&&configured(),active:mfaEnabled()};});
   app.post('/auth/mfa/setup',{preHandler:requireUser},async(request,reply)=>{
+    if(!mfaEnabled())return reply.code(404).send({error:'Multi-factor authentication is disabled'});
     if(!configured())return reply.code(503).send({error:'MFA is not configured'});
     const d=z.object({password}).parse(request.body);
     const {rows:[u]}=await pool.query('SELECT password_hash,mfa_secret FROM users WHERE id=$1',[request.user.id]);
@@ -128,6 +130,7 @@ export async function authRoutes(app) {
     return {secret:encodeBase32(secret),issuer:'EDP Connect',account:request.user.email};
   });
   app.post('/auth/mfa/enable',{preHandler:requireUser},async(request,reply)=>{
+    if(!mfaEnabled())return reply.code(404).send({error:'Multi-factor authentication is disabled'});
     if(!configured())return reply.code(503).send({error:'MFA is not configured'});
     const d=z.object({code:z.string().regex(/^\d{6}$/),password}).parse(request.body);
     const result=await transaction(async client=>{const {rows:[u]}=await client.query('SELECT password_hash,mfa_secret,mfa_pending,mfa_pending_until FROM users WHERE id=$1 FOR UPDATE',[request.user.id]);if(!u||u.mfa_secret||!u.mfa_pending||new Date(u.mfa_pending_until)<=new Date()||!await verifyPassword(u.password_hash,d.password))return null;const step=matchStep(open(u.mfa_pending),d.code);if(step===null)return null;const codes=Array.from({length:8},()=>token());await client.query('UPDATE users SET mfa_secret=mfa_pending,mfa_pending=NULL,mfa_pending_until=NULL,mfa_last_step=$2 WHERE id=$1',[request.user.id,step]);await client.query('DELETE FROM mfa_recovery_codes WHERE user_id=$1',[request.user.id]);for(const code of codes)await client.query('INSERT INTO mfa_recovery_codes(user_id,code_hash) VALUES($1,$2)',[request.user.id,digest(code)]);await client.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2',[request.user.id,request.user.session_id]);await client.query("INSERT INTO audit_events(actor_id,action) VALUES($1,'auth.mfa_enabled')",[request.user.id]);return codes;});
@@ -136,7 +139,7 @@ export async function authRoutes(app) {
   app.get('/auth/me',{preHandler:requireUser},async request=>{
     const {rows}=await pool.query(`SELECT o.id,o.name,o.status,m.role FROM memberships m JOIN organisations o ON o.id=m.organisation_id WHERE m.user_id=$1 AND m.active=true ORDER BY o.name`,[request.user.id]);
     const {rows:adminRows}=await pool.query('SELECT 1 FROM platform_admins WHERE user_id=$1',[request.user.id]);
-    const required=adminRows.length>0||rows.some(m=>['owner','admin'].includes(m.role));
+    const required=mfaEnabled()&&(adminRows.length>0||rows.some(m=>['owner','admin'].includes(m.role)));
     return {
       user:{id:request.user.id,email:request.user.email},
       memberships:rows,

@@ -98,7 +98,7 @@ try {
   console.log('Demo seed complete.');
   console.log('Organisation:', orgId, 'Passport:', passportRows[0].id);
   console.log('Logins (password DemoOnly!2345): owner@demo.invalid, sme@demo.invalid, investor@demo.invalid');
-  console.log('NOTE: the owner is a privileged account and must complete MFA setup on first sign-in.');
+  console.log('NOTE: all three accounts sign in with the password only; MFA is currently disabled.');
 } finally {
   await pool.end();
 }

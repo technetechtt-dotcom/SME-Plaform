@@ -21,7 +21,7 @@ test.describe('public marketing website', () => {
   test('security page documents the P0 controls', async ({ page }) => {
     await page.goto('/security');
     await expect(page.getByTestId('security-page')).toBeVisible();
-    await expect(page.getByText('Mandatory MFA')).toBeVisible();
+    await expect(page.getByText('Multi-factor authentication', { exact: true })).toBeVisible();
     await expect(page.getByText('Document malware scanning')).toBeVisible();
     await expect(page.getByText('POPIA privacy administration')).toBeVisible();
   });
@@ -78,22 +78,7 @@ test.describe('authenticated portal', () => {
     await expect(page.getByLabel('Password')).toBeVisible();
   });
 
-  test('privileged accounts are blocked by the MFA gate until enrolment completes', async ({ page }) => {
-    let enrolled = false;
-    await page.route('**/api/auth/mfa/enable', async route => {
-      enrolled = true;
-      await route.fulfill({
-        status: 200, contentType: 'application/json',
-        body: JSON.stringify({ recoveryCodes: ['code-one', 'code-two', 'code-three', 'code-four', 'code-five', 'code-six', 'code-seven', 'code-eight'] })
-      });
-    });
-    await page.route('**/api/auth/mfa/setup', route => route.fulfill({
-      status: 200, contentType: 'application/json',
-      body: JSON.stringify({ secret: 'JBSWY3DPEHPK3PXP', issuer: 'EDP Connect', account: 'owner@example.com' })
-    }));
-    await page.route('**/api/auth/mfa/status', route => route.fulfill({
-      status: 200, contentType: 'application/json', body: JSON.stringify({ enabled: enrolled, available: true })
-    }));
+  test('privileged accounts sign in without an MFA gate', async ({ page }) => {
     await page.route('**/api/platform-admin/me', route => route.fulfill({
       status: 200, contentType: 'application/json', body: JSON.stringify({ isPlatformAdmin: false })
     }));
@@ -102,23 +87,11 @@ test.describe('authenticated portal', () => {
       body: JSON.stringify({
         user: { id: '22222222-2222-4222-8222-222222222222', email: 'owner@example.com' },
         memberships: [],
-        mfa: enrolled
-          ? { required: true, enrolled: true, verified: true, setupRequired: false }
-          : { required: true, enrolled: false, verified: true, setupRequired: true }
+        mfa: { required: false, enrolled: false, verified: true, setupRequired: false }
       })
     }));
 
     await page.goto('/app/overview');
-    await expect(page.getByTestId('mfa-gate')).toBeVisible();
-    await expect(page.getByTestId('mfa-setup')).toBeVisible();
-    await page.getByTestId('mfa-password').fill('CorrectHorse!234');
-    await page.getByRole('button', { name: 'Generate authenticator secret' }).click();
-    await expect(page.getByTestId('mfa-secret')).toHaveValue('JBSWY3DPEHPK3PXP');
-    await page.getByTestId('mfa-code').fill('123456');
-    await page.getByRole('button', { name: 'Enable MFA' }).click();
-    await expect(page.getByTestId('mfa-recovery')).toBeVisible();
-    await expect(page.getByText('code-one')).toBeVisible();
-    await page.getByRole('button', { name: /I have saved my codes/ }).click();
     await expect(page.getByTestId('mfa-gate')).toHaveCount(0);
     await expect(page.getByText('No active organisation. Contact the platform administrator.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
@@ -133,7 +106,7 @@ test.describe('authenticated portal', () => {
       body: JSON.stringify({
         user: { id: '22222222-2222-4222-8222-222222222222', email: 'owner@example.com' },
         memberships: [{ id: ORG_ID, name: 'Acme ESD', status: 'active', role: 'owner' }],
-        mfa: { required: true, enrolled: true, verified: true, setupRequired: false }
+        mfa: { required: false, enrolled: false, verified: true, setupRequired: false }
       })
     }));
     await page.route(`**/api/organisations/${ORG_ID}/branding`, route => route.fulfill({

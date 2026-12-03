@@ -51,7 +51,7 @@ export function MarketingHome() {
         </article>)}
       </section>
       <section className="grid md:grid-cols-3 gap-4 py-6 text-center">
-        {[['100%', 'documents scanned before storage'], ['POPIA', 'privacy requests administered in-platform'], ['MFA', 'mandatory for privileged accounts']].map(([big, small]) =>
+        {[['100%', 'documents scanned before storage'], ['POPIA', 'privacy requests administered in-platform'], ['TOTP', 'MFA available for privileged accounts']].map(([big, small]) =>
           <div key={small} className="rounded-xl bg-gray-50 p-6"><p className="text-3xl font-bold">{big}</p><p className="text-sm text-gray-600 mt-1">{small}</p></div>)}
       </section>
     </main>
@@ -120,7 +120,7 @@ export function PricingPage() {
 
 export function SecurityPage() {
   const items: Array<[string, string]> = [
-    ['Mandatory MFA', 'Platform administrators and organisation owners/admins must enrol in TOTP multi-factor authentication before workspace access is granted. Recovery codes are hashed and single-use.'],
+    ['Multi-factor authentication', 'TOTP multi-factor authentication with hashed, single-use recovery codes is built in for platform administrators and organisation owners/admins. It is currently switched off and can be enforced platform-wide when required.'],
     ['Document malware scanning', 'Uploads are checked by local heuristics and ClamAV (fail-closed when required). Infected files are marked, executable content is quarantined, and only clean files can be downloaded or approved.'],
     ['Tenant isolation & least privilege', 'Row-level security policies key every tenant query to the authenticated organisation. The API connects with a restricted runtime role; migrations and platform operations use separate credentials.'],
     ['POPIA privacy administration', 'Data subjects can request access, export, correction, restriction, objection or erasure. Erasure anonymises the account, destroys credentials and MFA secrets, and revokes all sessions — every step audit-logged.'],

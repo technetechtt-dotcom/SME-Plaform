@@ -1,29 +1,7 @@
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { pool } from '../src/db.js';
 import { hashPassword } from '../src/security.js';
-
-const BASE32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-function base32Decode(input){
- const clean=input.toUpperCase().replace(/=+$/g,'');
- let bits=0,value=0;const bytes=[];
- for(const char of clean){value=(value<<5)|BASE32.indexOf(char);bits+=5;if(bits>=8){bytes.push((value>>>(bits-8))&255);bits-=8;}}
- return Buffer.from(bytes);
-}
-function totp(secret,timestamp=Date.now()){
- const message=Buffer.alloc(8);message.writeBigUInt64BE(BigInt(Math.floor(timestamp/1000/30)));
- const hash=createHmac('sha1',base32Decode(secret)).update(message).digest();
- const offset=hash[hash.length-1]&0x0f;
- const binary=((hash[offset]&0x7f)<<24)|((hash[offset+1]&0xff)<<16)|((hash[offset+2]&0xff)<<8)|(hash[offset+3]&0xff);
- return String(binary%1000000).padStart(6,'0');
-}
-async function enrolMfa(call,cookie){
- const setup=await call('/auth/mfa/setup',{cookie,method:'POST',body:{password:pwd}});
- assert.equal(setup.status,200,JSON.stringify(setup.data));
- const enable=await call('/auth/mfa/enable',{cookie,method:'POST',body:{code:totp(setup.data.secret),password:pwd}});
- assert.equal(enable.status,200,JSON.stringify(enable.data));
- assert.equal(enable.data.recoveryCodes.length,8);
-}
 
 const origin=process.env.WEB_ORIGIN||'http://localhost:5173';
 const api='http://127.0.0.1:'+Number(process.env.PORT||4000)+'/api';
@@ -63,10 +41,10 @@ async function main(){
   return r.cookie;
  };
  const admin=await login(adminEmail), mentor=await login(mentorEmail), sme=await login(smeEmail);
- // Privileged accounts must complete mandatory MFA before tenant access.
- assert.equal((await call('/organisations/'+a+'/programmes',{cookie:admin})).status,403,'privileged session blocked before MFA');
- await enrolMfa(call,admin);
- assert.equal((await call('/organisations/'+a+'/programmes',{cookie:admin})).status,200,'MFA-verified admin session accepted');
+ // MFA is currently disabled: privileged sessions use tenant routes directly.
+ assert.equal((await call('/auth/me',{cookie:admin})).data.mfa.required,false,'MFA not required while disabled');
+ assert.equal((await call('/auth/mfa/setup',{cookie:admin,method:'POST',body:{password:pwd}})).status,404,'MFA enrolment unavailable while disabled');
+ assert.equal((await call('/organisations/'+a+'/programmes',{cookie:admin})).status,200,'privileged session accepted without MFA');
  assert.equal((await call('/organisations/'+b+'/programmes',{cookie:admin})).status,403,'cross-tenant access denied');
  const created=await call('/organisations/'+a+'/programmes',{cookie:admin,method:'POST',body:{name:'Test programme',budgetCents:10000}});
  assert.equal(created.status,201,JSON.stringify(created.data));
@@ -174,6 +152,6 @@ async function main(){
  const privacy=await call('/privacy/requests',{cookie:sme,method:'POST',body:{requestType:'access',details:'Integration check'}});
  assert.equal(privacy.status,201,JSON.stringify(privacy.data));
 
- console.log('Integration checks passed: login, MFA enforcement, tenant isolation, publication, applications, maker-checker, idempotency, document quarantine, passport sharing, investor reporting, billing and privacy');
+ console.log('Integration checks passed: login, MFA disabled, tenant isolation, publication, applications, maker-checker, idempotency, document quarantine, passport sharing, investor reporting, billing and privacy');
 }
 try{await main();}catch(err){console.error(err);process.exitCode=1;}finally{await pool.end();}

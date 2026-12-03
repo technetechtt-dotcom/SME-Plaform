@@ -6,15 +6,14 @@ import { StakeholderPage } from './StakeholderPage';
 import { ImpactReport } from './ImpactReport';
 import { EvidencePage } from './EvidencePage';
 import { GrowthPassport } from './GrowthPassport';
-import { MfaSettings } from './MfaSettings';
 import { DocumentsPage } from './DocumentsPage';
 import { EnrolmentPages } from './EnrolmentPages';
 import { Overview } from './Overview';
 import { StaffForms } from './StaffForms';
 import { OperationalPages } from './OperationalPages';
 import {
-  BillingPanel, InvestorPanel, MfaGate, OnboardingPanel, PassportsPanel,
-  PrivacyPanel, SupportPanel, type MfaState
+  BillingPanel, InvestorPanel, OnboardingPanel, PassportsPanel,
+  PrivacyPanel, SupportPanel
 } from './EnterpriseModules';
 
 type Member = { id: string; name: string; status: string; role: string };
@@ -81,7 +80,6 @@ export function ApiPortal() {
   const [mode,setMode]=useState<'login'|'register'|'forgot'|'reset'|'verify'|'invite'|'resend'>('login');
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
-  const [otp,setOtp]=useState('');
   const [name,setName]=useState('');
   const [slug,setSlug]=useState('');
   const [token,setToken]=useState('');
@@ -90,7 +88,6 @@ export function ApiPortal() {
   const [description,setDescription]=useState('');
   const [budget,setBudget]=useState('0');
   const [refresh,setRefresh]=useState(0);
-  const [mfa,setMfa]=useState<MfaState|null>(null);
   const [branding,setBranding]=useState<{brand_name?:string;logo_url?:string;primary_color?:string;accent_color?:string}|null>(null);
   const memberships = members ?? [];
   const active=memberships.find(m=>m.id===tenant);
@@ -102,15 +99,14 @@ export function ApiPortal() {
   useEffect(()=>{if(tenant&&view==='overview'&&home!=='overview'){setView(home);window.history.replaceState(null,'','/app/'+home);}},[tenant,view,home]);
   const readUser=useCallback(async()=>{
     try {
-      const result=await request<{user:User;memberships:Member[];mfa?:MfaState}>('/auth/me');
+      const result=await request<{user:User;memberships:Member[]}>('/auth/me');
       const nextMembers = Array.isArray(result.memberships) ? result.memberships : [];
       setUser(result.user);
-      setMfa(result.mfa ?? null);
       setMembers(nextMembers);
       const platform=await request<{isPlatformAdmin:boolean}>('/platform-admin/me').catch(()=>({isPlatformAdmin:false}));
       setIsPlatformAdmin(platform.isPlatformAdmin);
       setTenant(old=>nextMembers.some(m=>m.id===old&&m.status==='active')?old:(nextMembers.find(m=>m.status==='active')?.id||''));
-    } catch { setUser(null);setMembers([]);setTenant('');setIsPlatformAdmin(false);setMfa(null);}
+    } catch { setUser(null);setMembers([]);setTenant('');setIsPlatformAdmin(false);}
   },[]);
   useEffect(()=>{
     if(!tenant){setBranding(null);return;}
@@ -157,7 +153,7 @@ export function ApiPortal() {
         setNotice('Invitation accepted. Sign in to continue.');setPassword('');setMode('login');
         window.history.replaceState(null,'',window.location.pathname);
       }else if(mode==='login'){
-        await request('/auth/login',{method:'POST',body:JSON.stringify({email,password,...(otp?{otp}:{})})});
+        await request('/auth/login',{method:'POST',body:JSON.stringify({email,password})});
         await readUser();setPassword('');
       }else if(mode==='register'){
         await request('/auth/register-organisation',{method:'POST',body:JSON.stringify({email,password,organisationName:name,slug})});
@@ -178,7 +174,7 @@ export function ApiPortal() {
     finally{setBusy(false);}
   };
   const logout=async()=>{
-    try{await request('/auth/logout',{method:'POST'});}finally{setUser(null);setMembers([]);setTenant('');setItems([]);setShowPlatformAdmin(false);setMfa(null);}
+    try{await request('/auth/logout',{method:'POST'});}finally{setUser(null);setMembers([]);setTenant('');setItems([]);setShowPlatformAdmin(false);}
   };
   const createProgramme=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');
@@ -245,7 +241,6 @@ export function ApiPortal() {
           {['login','register','reset','invite'].includes(mode)&&<label className="block text-sm">{mode==='reset'?'New password':'Password'}
             <input className="mt-1 w-full rounded-md border p-2" type="password" required minLength={mode==='login'?1:12} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='login'?'current-password':'new-password'}/>
           </label>}
-          {mode==='login'&&<label className="block text-sm">Authenticator or recovery code (if enabled)<input className="mt-1 w-full rounded-md border p-2" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)}/></label>}
           {['reset','verify','invite'].includes(mode)&&<label className="block text-sm">Verification token
             <input className="mt-1 w-full rounded-md border p-2" required value={token} onChange={e=>setToken(e.target.value)}/>
           </label>}
@@ -258,16 +253,6 @@ export function ApiPortal() {
           <button onClick={()=>{setMode('resend');setError('');}}>Resend verification</button>
         </div>
         <p className="text-xs text-gray-500">New organisations require approval. This portal is a foundation and not yet production certified.</p>
-      </div>
-    </main>;
-  }
-  if(mfa?.required&&!mfa.enrolled){
-    return <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white p-7 rounded-xl shadow border space-y-4" data-testid="mfa-gate">
-        <h1 className="text-2xl font-semibold">EDP Connect</h1>
-        <p className="text-sm text-gray-600">{user.email}</p>
-        <MfaGate onVerified={()=>{void readUser();}}/>
-        <button className="text-sm underline text-gray-600" onClick={()=>void logout()}>Sign out</button>
       </div>
     </main>;
   }
@@ -335,7 +320,6 @@ export function ApiPortal() {
         {view==='members'&&admin&&<InviteMember tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>} 
         {view==='account'?<div className="space-y-3">
           <p className="text-sm">Account: {user.email}</p>
-          <MfaSettings/>
           <button className="rounded border px-3 py-2" onClick={()=>void exportAccount()}>Export account summary</button>
           <button className="rounded border px-3 py-2 text-red-700" onClick={async()=>{if(!window.confirm('Disable your account and request deletion?'))return;try{await request('/auth/request-deletion',{method:'POST'});setUser(null);setMembers([]);setTenant('');setNotice('Account disabled pending retention review.');}catch(e){setError((e as Error).message);}}}>Request account deletion</button>
           <PrivacyPanel/>
