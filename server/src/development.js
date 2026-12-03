@@ -11,11 +11,17 @@ const canvas=z.object({partners:note,activities:note,resources:note,value:note,r
 const diagnostic=z.object({market:score,finance:score,operations:score,compliance:score,team:score,digital:score,evidence:note}).strict();
 const finance=z.object({opening:cents,revenue:cents,direct:cents,overhead:cents,investment:cents,financing:cents,notes:note}).strict();
 const growth=z.object({objective:note,actions:note,indicator:note,baseline:note,target:note,due:z.iso.date()}).strict();
+const forecast=z.object({opening:cents,sales:cents,costs:cents,overhead:cents,growth:z.number().int().min(-50).max(50),costGrowth:z.number().int().min(-50).max(50),notes:note}).strict();
+const plan=z.object({summary:note,market:note,product:note,operations:note,team:note,finance:note,risks:note, milestones:note}).strict();
+const pitch=z.object({problem:note,solution:note,market:note,traction:note,model:note,competition:note,team:note,ask:note}).strict();
 const input=z.discriminatedUnion('kind',[
  z.object({kind:z.literal('canvas'),payload:canvas,revision:z.number().int().min(0)}),
  z.object({kind:z.literal('diagnostic'),payload:diagnostic,revision:z.number().int().min(0)}),
  z.object({kind:z.literal('finance'),payload:finance,revision:z.number().int().min(0)}),
- z.object({kind:z.literal('growth_plan'),payload:growth,revision:z.number().int().min(0)})
+ z.object({kind:z.literal('growth_plan'),payload:growth,revision:z.number().int().min(0)}),
+ z.object({kind:z.literal('forecast'),payload:forecast,revision:z.number().int().min(0)}),
+ z.object({kind:z.literal('business_plan'),payload:plan,revision:z.number().int().min(0)}),
+ z.object({kind:z.literal('pitch'),payload:pitch,revision:z.number().int().min(0)})
 ]);
 const tx=(r,fn)=>tenantTransaction(r.tenant.id,r.user.id,fn);
 const args=r=>[r.tenant.id,r.user.id,['owner','admin'].includes(r.tenant.role),r.tenant.role];
