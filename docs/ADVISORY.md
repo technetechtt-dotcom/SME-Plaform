@@ -1,0 +1,3 @@
+# Advisory and funding
+
+Migration 022 adds institution-curated funding listings, deterministic keyword matching against active funding and procurement records, and diagnostic-based action recommendations. The optional Ollama-compatible AI mentor requires server-side LOCAL_AI_URL and LOCAL_AI_MODEL. Only explicitly submitted questions are forwarded; never attach private workbook records. Configure a trusted private endpoint, restrict egress, test provider timeout and privacy, and verify model quality before enabling. Matching is rules-based, not AI ranking or eligibility scoring. No external funding scraping or automatic funding decision is implemented.

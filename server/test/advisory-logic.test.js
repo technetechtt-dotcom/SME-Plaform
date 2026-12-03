@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {recommendations,rankOpportunities} from '../src/advisory-logic.js';
+test('diagnostic rules do not invent assessment results',()=>{assert.equal(recommendations(null)[0].area,'assessment');assert.deepEqual(recommendations({market:5,finance:1,team:2}).map(x=>x.area),['finance','team']);});
+test('matching returns only actual matching keywords',()=>{const rows=[{id:'a',title:'Solar installation',requirements:'Electrical training'},{id:'b',title:'Food processing'}];assert.deepEqual(rankOpportunities(rows,'solar electrical').map(x=>[x.id,x.score]),[['a',2]]);assert.deepEqual(rankOpportunities(rows,'unmatched'),[]);});
