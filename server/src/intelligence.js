@@ -48,4 +48,18 @@ export async function intelligenceRoutes(app){
  const d=z.object({status:z.enum(['approved','returned']),note}).parse(r.body);
  const row=await transaction(async c=>{const {rows:[v]}=await c.query(`UPDATE milestone_evidence v SET status=$6,review_note=$7,reviewed_by=$2,reviewed_at=now() FROM development_milestones m JOIN enrolments e ON e.id=m.enrolment_id WHERE v.organisation_id=$1 AND v.milestone_id=m.id AND ${access} AND v.id=$5 AND v.status='submitted' AND v.submitted_by<>$2 RETURNING v.*`,[...args(r),id.parse(r.params.id),d.status,d.note]);if(v){if(d.status==='approved')await c.query("UPDATE development_milestones SET status='completed' WHERE id=$1 AND organisation_id=$2",[v.milestone_id,r.tenant.id]);await audit(c,r,'evidence.'+d.status,'milestone_evidence',v.id);}return v;});if(!row)return reply.code(409).send({error:'Evidence unavailable or invalid transition'});return row;
  });
+
+ app.get(base+'/impact-report',{preHandler:allow('owner','admin')},async r=>{
+ const {rows}=await pool.query(`SELECT p.id,p.name,p.budget_cents,
+ (SELECT count(*) FROM enrolments e WHERE e.programme_id=p.id) AS enrolled,
+ (SELECT count(*) FROM development_milestones m JOIN enrolments e ON e.id=m.enrolment_id WHERE e.programme_id=p.id) AS milestones,
+ (SELECT count(DISTINCT v.milestone_id) FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id JOIN enrolments e ON e.id=m.enrolment_id WHERE e.programme_id=p.id AND v.status='approved') AS evidence_approved,
+ (SELECT COALESCE(sum(l.amount_cents),0) FROM ledger_entries l JOIN milestone_signoffs s ON s.id=l.signoff_id WHERE s.programme_id=p.id) AS allocated_cents,
+ (SELECT count(*) FROM growth_interventions g JOIN enrolments e ON e.id=g.enrolment_id WHERE e.programme_id=p.id AND g.status='completed') AS completed_interventions,
+ (SELECT COALESCE(sum(g.cost_cents),0) FROM growth_interventions g JOIN enrolments e ON e.id=g.enrolment_id WHERE e.programme_id=p.id AND g.status='completed') AS recorded_intervention_cost,
+ (SELECT count(*) FROM enrolments e JOIN growth_observations b ON b.enrolment_id=e.id AND b.kind='baseline' JOIN LATERAL (SELECT o.* FROM growth_observations o WHERE o.enrolment_id=e.id AND o.kind='followup' ORDER BY period DESC LIMIT 1) f ON true WHERE e.programme_id=p.id AND b.evidence_level=2 AND f.evidence_level=2) AS reviewed_pairs,
+ (SELECT COALESCE(sum(f.employees-b.employees),0) FROM enrolments e JOIN growth_observations b ON b.enrolment_id=e.id AND b.kind='baseline' JOIN LATERAL (SELECT o.* FROM growth_observations o WHERE o.enrolment_id=e.id AND o.kind='followup' ORDER BY period DESC LIMIT 1) f ON true WHERE e.programme_id=p.id AND b.evidence_level=2 AND f.evidence_level=2) AS reported_employment_change
+ FROM programmes p WHERE p.organisation_id=$1 ORDER BY p.created_at DESC LIMIT 100`,[r.tenant.id]);
+ return {data:rows,methodology:'Employment changes compare human-reviewed baselines and latest follow-ups only. Not independently audited or attributable to interventions. Counts are enrolments, not unique businesses.'};
+ });
 }
