@@ -114,7 +114,7 @@ export async function tenantRoutes(app) {
     const q=paging(request);
     const {rows}=await pool.query(`SELECT * FROM programmes WHERE organisation_id=$1 AND name ILIKE $2 AND ($5::boolean OR status='published') ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
       [request.tenant.id,'%'+q.search+'%',q.limit,q.offset,['owner','admin','mentor'].includes(request.tenant.role)]);
-    return {data:rows,page:q.page,limit:q.limit};
+    return {data:rows.map(row=>['owner','admin'].includes(request.tenant.role)?row:(({budget_cents:_budget,...rest})=>rest)(row)),page:q.page,limit:q.limit};
   });
   app.post('/organisations/:orgId/programmes',{preHandler:requireAdmin},async(request,reply)=>{
     const data=z.object({name:nonempty,description:z.string().max(10000).default(''),budgetCents:z.number().int().min(0).max(1000000000000).default(0)}).parse(request.body);

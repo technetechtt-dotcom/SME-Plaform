@@ -25,7 +25,7 @@ export async function requireUser(request, reply) {
   if (!user || user.disabled_at || !user.verified_at) return reply.code(401).send({ error: 'Unauthenticated' });
   request.user = user;
 }
-export async function requireTenant(request, reply) {
+async function resolveTenant(request, reply) {
   await requireUser(request, reply);
   if (reply.sent) return;
   const { rows } = await pool.query(`SELECT m.role,o.status FROM memberships m JOIN organisations o ON o.id=m.organisation_id
@@ -34,9 +34,13 @@ export async function requireTenant(request, reply) {
   request.tenant = { id: request.params.orgId, role: rows[0].role };
   bindTenant(request.tenant.id);
 }
+export async function requireTenant(request,reply){
+  await resolveTenant(request,reply);
+  if(!reply.sent&&['investor','government'].includes(request.tenant.role))return reply.code(403).send({error:'Stakeholder access is limited to authorised workspaces'});
+}
 export function allow(...roles) {
   return async (request, reply) => {
-    await requireTenant(request,reply);
+    await resolveTenant(request,reply);
     if (!reply.sent && !roles.includes(request.tenant.role)) return reply.code(403).send({ error:'Insufficient permissions' });
   };
 }

@@ -9,7 +9,9 @@ export async function investmentRoutes(app){
  const {rows}=await pool.query(`SELECT i.id,i.enrolment_id,i.summary,i.sector,i.funding_cents,i.status,
  a.business_name,p.name AS programme_name,
  (SELECT count(*) FROM growth_observations o WHERE o.enrolment_id=e.id AND o.evidence_level=2) AS reviewed_observations,
- (SELECT count(*) FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id WHERE m.enrolment_id=e.id AND v.status='approved') AS approved_evidence
+ (SELECT count(*) FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id WHERE m.enrolment_id=e.id AND v.status='approved') AS approved_evidence,
+ EXISTS(SELECT 1 FROM growth_observations o WHERE o.enrolment_id=e.id AND o.kind='baseline' AND o.evidence_level=2) AS reviewed_baseline,
+ EXISTS(SELECT 1 FROM growth_observations o WHERE o.enrolment_id=e.id AND o.kind='followup' AND o.evidence_level=2) AS reviewed_followup
  FROM investment_profiles i JOIN enrolments e ON e.id=i.enrolment_id JOIN programmes p ON p.id=e.programme_id LEFT JOIN applications a ON a.id=e.application_id
  WHERE i.organisation_id=$1 AND ($3::boolean OR ($4='beneficiary' AND e.beneficiary_id=$2) OR ($4='investor' AND i.status='published')) ORDER BY i.updated_at DESC LIMIT 100`,[r.tenant.id,r.user.id,['owner','admin'].includes(r.tenant.role),r.tenant.role]);return {data:rows,methodology:'Evidence counts indicate record completeness, not investment suitability, return forecasts or recommendations.'};
  });

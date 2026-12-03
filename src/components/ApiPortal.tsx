@@ -77,6 +77,8 @@ export function ApiPortal() {
   const staff=admin||active?.role==='mentor';
   const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View]:[])];
   const forbidden=!!tenant&&!allowedViews.includes(view);
+  const home:View=active?.role==='investor'?'investment':active?.role==='government'?'institutional':'overview';
+  useEffect(()=>{if(tenant&&view==='overview'&&home!=='overview'){setView(home);window.history.replaceState(null,'','/app/'+home);}},[tenant,view,home]);
   const readUser=useCallback(async()=>{
     try {
       const result=await request<{user:User;memberships:Member[]}>('/auth/me');
@@ -242,7 +244,7 @@ export function ApiPortal() {
       {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-800">{notice}</p>}
       <section className="bg-white rounded-lg border p-4">
         <label className="block text-sm font-medium">Organisation
-          <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);navigate('overview');}} className="mt-2 w-full rounded-md border p-2">
+          <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);const role=memberships.find(m=>m.id===e.target.value)?.role;navigate(role==='investor'?'investment':role==='government'?'institutional':'overview');}} className="mt-2 w-full rounded-md border p-2">
             {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
             {!memberships.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
           </select>
@@ -252,8 +254,8 @@ export function ApiPortal() {
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
       {token&&pendingInvite&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setPendingInvite(false);setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
       {showPlatformAdmin&&isPlatformAdmin&&<PlatformAdminPanel/>}
-      {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate('programmes')}>Go to programmes</button></section>}
-      {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate('programmes')}>Back to programmes</button></section>}
+      {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate(home)}>Go to workspace</button></section>}
+      {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate(home)}>Back to workspace</button></section>}
       {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<><nav aria-label="Portal pages" className="flex gap-2 flex-wrap items-center">
         {(tenant?allowedViews:['account' as View]).map(item=><button key={item} aria-current={view===item?'page':undefined} onClick={()=>navigate(item)}
           className={`rounded px-3 py-2 text-sm capitalize ${view===item?'bg-gray-900 text-white':'bg-white border text-gray-700'}`}>{item}</button>)}
