@@ -5,6 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { pool } from './db.js';
 import { ZodError } from 'zod';
+import { documentRoutes } from './documents.js';
 import { authRoutes } from './auth.js';
 import { tenantRoutes } from './tenant.js';
 import { platformAdminRoutes } from './platform-admin.js';
@@ -31,6 +32,7 @@ app.get('/health',async()=>({status:'ok'}));
 app.get('/ready',async(_request,reply)=>{try{await pool.query('SELECT 1');return {status:'ready'};}catch{return reply.code(503).send({status:'unavailable'});}});
 await app.register(authRoutes,{prefix:'/api'});
 await app.register(tenantRoutes,{prefix:'/api'});
+await app.register(documentRoutes,{prefix:'/api'});
 await app.register(platformAdminRoutes,{prefix:'/api'});
 try {await app.listen({host:'0.0.0.0',port:Number(process.env.PORT||4000)});}
 catch(error){app.log.error(error);process.exit(1);}

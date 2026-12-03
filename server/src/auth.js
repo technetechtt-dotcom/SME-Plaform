@@ -156,6 +156,7 @@ export async function authRoutes(app) {
       await client.query('SELECT id FROM organisations WHERE id IN (SELECT organisation_id FROM memberships WHERE user_id=$1 AND role=\'owner\' AND active) ORDER BY id FOR UPDATE',[request.user.id]);
       const {rows}=await client.query("SELECT 1 FROM memberships m WHERE m.user_id=$1 AND m.role='owner' AND m.active AND NOT EXISTS(SELECT 1 FROM memberships x JOIN users u ON u.id=x.user_id WHERE x.organisation_id=m.organisation_id AND x.user_id<>m.user_id AND x.role='owner' AND x.active AND u.disabled_at IS NULL)",[request.user.id]);
       if(rows.length)return false;
+      await client.query("INSERT INTO privacy_requests(user_id,kind) VALUES($1,'erasure') ON CONFLICT DO NOTHING",[request.user.id]);
       await client.query('UPDATE users SET disabled_at=now() WHERE id=$1',[request.user.id]);
       await client.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1',[request.user.id]);
       await client.query("INSERT INTO audit_events(actor_id,action) VALUES($1,'auth.deletion_requested')",[request.user.id]);return true;
