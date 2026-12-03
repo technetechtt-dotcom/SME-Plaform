@@ -5,6 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { pool,tenantContext } from './db.js';
 import { ZodError } from 'zod';
+import { investmentRoutes } from './investment.js';
 import { intelligenceRoutes } from './intelligence.js';
 import { documentRoutes } from './documents.js';
 import { authRoutes } from './auth.js';
@@ -36,6 +37,7 @@ await app.register(authRoutes,{prefix:'/api'});
 await app.register(tenantRoutes,{prefix:'/api'});
 await app.register(documentRoutes,{prefix:'/api'});
 await app.register(intelligenceRoutes,{prefix:'/api'});
+await app.register(investmentRoutes,{prefix:'/api'});
 await app.register(platformAdminRoutes,{prefix:'/api'});
 try {await app.listen({host:'0.0.0.0',port:Number(process.env.PORT||4000)});}
 catch(error){app.log.error(error);process.exit(1);}

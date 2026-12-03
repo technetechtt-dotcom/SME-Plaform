@@ -46,7 +46,7 @@ export async function tenantRoutes(app) {
     return {data:rows,page:q.page,limit:q.limit};
   });
   app.patch('/organisations/:orgId/users/:userId',{preHandler:allow('owner')},async(request,reply)=>{
-    const body=z.object({role:z.enum(['admin','mentor','beneficiary','viewer']).optional(),active:z.boolean().optional()})
+    const body=z.object({role:z.enum(['admin','mentor','beneficiary','viewer','investor','government']).optional(),active:z.boolean().optional()})
       .refine(x=>x.role!==undefined||x.active!==undefined).parse(request.body);
     const id=uuid.parse(request.params.userId);
     const result=await transaction(async client=>{
@@ -60,7 +60,7 @@ export async function tenantRoutes(app) {
     return {ok:true};
   });
   app.post('/organisations/:orgId/invitations',{preHandler:requireAdmin},async(request,reply)=>{
-    const input=z.object({email:z.email().max(254),role:z.enum(['admin','mentor','beneficiary','viewer'])}).parse(request.body);
+    const input=z.object({email:z.email().max(254),role:z.enum(['admin','mentor','beneficiary','viewer','investor','government'])}).parse(request.body);
     const raw=token(),email=normaliseEmail(input.email);
     await pool.query('INSERT INTO invitations(organisation_id,email,role,token_hash,expires_at,invited_by) VALUES($1,$2,$3,$4,$5,$6)',
       [request.tenant.id,email,input.role,digest(raw),newTokenExpiry(60*24*7),request.user.id]);

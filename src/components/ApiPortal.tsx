@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
+import { StakeholderPage } from './StakeholderPage';
 import { ImpactReport } from './ImpactReport';
 import { EvidencePage } from './EvidencePage';
 import { GrowthPassport } from './GrowthPassport';
@@ -18,8 +19,8 @@ type Programme = { id: string; name: string; description: string; status: string
 type Task = { id: string; title: string; status: string; due_at: string | null; evidence_note:string; review_note:string };
 type Application = { id: string; business_name: string; status: string };
 type MemberItem = {id:string;email:string;role:string;active:boolean};
-type View = 'impact-report' | 'milestone-evidence' | 'growth-passport' | 'documents' | 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
-const pages: View[] = ['impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit'];
+type View = 'investment' | 'institutional' | 'impact-report' | 'milestone-evidence' | 'growth-passport' | 'documents' | 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
+const pages: View[] = ['investment','institutional','impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit'];
 function pageFromUrl(): View | null {
   const p=window.location.pathname;
   if(p==='/'||p==='/app'||p==='/app/')return 'overview';
@@ -74,7 +75,7 @@ export function ApiPortal() {
   const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
   const staff=admin||active?.role==='mentor';
-  const allowedViews:View[]= [...(staff||active?.role==='beneficiary'?['enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account',...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View]:[])];
+  const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View]:[])];
   const forbidden=!!tenant&&!allowedViews.includes(view);
   const readUser=useCallback(async()=>{
     try {
@@ -105,7 +106,7 @@ export function ApiPortal() {
     const run=async()=>{
       setBusy(true);setError('');
       try {
-        if(view==='impact-report'||view==='milestone-evidence'||view==='growth-passport'||view==='documents'||view==='enrolments'||view==='milestones'||view==='overview'||view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'){setItems([]);return;}
+        if(view==='investment'||view==='institutional'||view==='impact-report'||view==='milestone-evidence'||view==='growth-passport'||view==='documents'||view==='enrolments'||view==='milestones'||view==='overview'||view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'){setItems([]);return;}
         const endpoint=view==='members'?'users':view==='applications'&&active?.role==='beneficiary'?'my-applications':view;
         const result=await request<{data:typeof items}>(`/organisations/${tenant}/${endpoint}`);
         if(!cancelled)setItems(result.data);
@@ -258,7 +259,7 @@ export function ApiPortal() {
           className={`rounded px-3 py-2 text-sm capitalize ${view===item?'bg-gray-900 text-white':'bg-white border text-gray-700'}`}>{item}</button>)}
       </nav>
       <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
-        {view==='impact-report'?<ImpactReport key={tenant} tenant={tenant}/>:view==='milestone-evidence'?<EvidencePage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='growth-passport'?<GrowthPassport key={tenant} tenant={tenant} role={active?.role||''}/>:view==='documents'?<DocumentsPage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='enrolments'||view==='milestones'?<EnrolmentPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||''} view={view}/>:view==='overview'?<Overview key={`${tenant}:${refresh}`} tenant={tenant} onNavigate={navigate}/>:view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
+        {view==='investment'||view==='institutional'?<StakeholderPage key={tenant+view} tenant={tenant} role={active?.role||''} view={view}/>:view==='impact-report'?<ImpactReport key={tenant} tenant={tenant}/>:view==='milestone-evidence'?<EvidencePage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='growth-passport'?<GrowthPassport key={tenant} tenant={tenant} role={active?.role||''}/>:view==='documents'?<DocumentsPage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='enrolments'||view==='milestones'?<EnrolmentPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||''} view={view}/>:view==='overview'?<Overview key={`${tenant}:${refresh}`} tenant={tenant} onNavigate={navigate}/>:view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
           ? <OperationalPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||'viewer'} view={view} currentUserId={user.id}/>
           : <>
         <h2 className="text-xl font-semibold capitalize">{view}</h2>
