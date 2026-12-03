@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {readLocale,saveLocale,translate,type Locale} from '../lib/locale';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
@@ -75,6 +76,9 @@ function Warning({message}: {message:string}) {
   return <div role="alert" className="rounded-md bg-red-50 p-3 text-red-800 text-sm">{message}</div>;
 }
 export function ApiPortal() {
+  const [locale,setLocale]=useState<Locale>(readLocale);
+  useEffect(()=>{saveLocale(locale);return()=>{document.documentElement.lang='en';};},[locale]);
+  const t=(label:string)=>translate(locale,label);
   const [user,setUser]=useState<User|null>(null);
   const [members,setMembers]=useState<Member[]>([]);
   const [tenant,setTenant]=useState<string>('');
@@ -273,6 +277,8 @@ export function ApiPortal() {
   const primary=/^#[0-9a-fA-F]{6}$/.test(branding?.primary_color||'')?(branding?.primary_color as string):'#111827';
   return <div className="min-h-screen bg-gray-50 md:flex">
     <aside className="bg-white border-b md:border-b-0 md:border-r md:w-72 md:shrink-0 p-4 space-y-4">
+      <label className="block text-xs">Interface language / Taal / Ulimi<select className="w-full rounded border p-2 text-sm" value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="af">Afrikaans</option><option value="zu">isiZulu</option></select></label>
+      {locale!=='en'&&<p className="text-xs text-gray-500">Navigation translation preview. Content and forms remain in English.</p>}
       <div className="flex items-center gap-3">
         {branding?.logo_url?<img src={branding.logo_url} alt="" className="h-9 w-9 rounded object-contain"/>:null}
         <div className="min-w-0"><h1 className="font-semibold text-lg leading-tight truncate">{brandName}</h1><p className="text-xs text-gray-600 break-all">{user.email}</p></div>
@@ -289,11 +295,11 @@ export function ApiPortal() {
           const views=(tenant?group.views.filter(v=>allowedViews.includes(v)):group.views.filter(v=>v==='account'));
           if(!views.length)return null;
           return <div key={group.label} className="min-w-max md:min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{group.label}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{t(group.label)}</p>
             <div className="flex md:flex-col gap-1">
               {views.map(item=><button key={item} aria-current={view===item&&!showPlatformAdmin?'page':undefined} onClick={()=>navigate(item)}
                 className={`rounded px-3 py-2 text-sm text-left whitespace-nowrap capitalize ${view===item&&!showPlatformAdmin?'text-white':'text-gray-700 hover:bg-gray-100'}`}
-                style={view===item&&!showPlatformAdmin?{backgroundColor:primary}:undefined}>{viewLabels[item]||item}</button>)}
+                style={view===item&&!showPlatformAdmin?{backgroundColor:primary}:undefined}>{t(viewLabels[item]||item)}</button>)}
             </div>
           </div>;
         })}
@@ -301,7 +307,7 @@ export function ApiPortal() {
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2 w-full text-left text-sm">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
       <div className="flex items-center gap-2">
         <button onClick={()=>setRefresh(x=>x+1)} className="rounded border p-2" aria-label="Refresh records"><RefreshCwIcon size={18}/></button>
-        <button onClick={()=>void logout()} className="rounded border p-2 flex gap-2 items-center text-sm"><LogOutIcon size={18}/>Sign out</button>
+        <button onClick={()=>void logout()} className="rounded border p-2 flex gap-2 items-center text-sm"><LogOutIcon size={18}/>{t('Sign out')}</button>
       </div>
     </aside>
     <main className="flex-1 min-w-0 w-full max-w-6xl p-4 md:p-6 space-y-5">
@@ -314,7 +320,7 @@ export function ApiPortal() {
       {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<>
       <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
         {moduleViews.includes(view)?<>
-        <h2 className="text-xl font-semibold">{viewLabels[view]||view}</h2>
+        <h2 className="text-xl font-semibold">{t(viewLabels[view]||view)}</h2>
         {view==='regional'&&<RegionalPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='advanced'&&<AdvancedPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='advisory'&&<AdvisoryPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}

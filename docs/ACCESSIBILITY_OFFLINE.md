@@ -1,0 +1,3 @@
+# Language and offline foundations
+
+English, Afrikaans and isiZulu navigation labels are selectable; translations are partial and require native speaker review. Forms, learning content and errors remain English. The service worker caches only the public offline fallback; it does not cache private API data or queue writes. No full offline editing or synchronisation is implemented. Verify HTTPS, service worker upgrade, logout and offline navigation in a deployed browser. Text-first pages avoid mandatory video but no measured low-bandwidth performance budget is yet enforced.
