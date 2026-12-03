@@ -30,7 +30,7 @@ const origin=process.env.WEB_ORIGIN || 'http://localhost:5173';
 await app.register(helmet);
 await app.register(cookie);
 await app.register(cors,{origin,credentials:true,methods:['GET','POST','PATCH','DELETE','OPTIONS']});
-await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
+await app.register(rateLimit,{max:process.env.NODE_ENV==='test'?1000:100,timeWindow:'1 minute'});
 app.addHook('onRequest',(_request,_reply,done)=>tenantContext(done));
 app.addHook('onRequest',async(request,reply)=>{
   // Public share links and signed billing webhooks are not browser requests.
@@ -44,6 +44,7 @@ app.addHook('onRequest',async(request,reply)=>{
 app.setErrorHandler((error,request,reply)=>{
   if(error instanceof ZodError) return reply.code(400).send({error:'Validation failed',details:error.issues.map(i=>({path:i.path,message:i.message}))});
   if(error.code==='23505') return reply.code(409).send({error:'Record already exists'});
+  if(error.statusCode===429)return reply.code(429).send({error:'Rate limit exceeded; retry later'});
   request.log.error(error);
   return reply.code(500).send({error:'Internal server error'});
 });

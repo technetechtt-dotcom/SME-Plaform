@@ -1,9 +1,7 @@
-import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { pool, privilegedPool, transaction } from './db.js';
 import { requireUser } from './auth.js';
 import { requirePlatformAdmin } from './platform-admin.js';
-import { hashPassword } from './security.js';
 
 const requestInput = z.object({
   requestType: z.enum(['access', 'export', 'erasure', 'correction', 'objection', 'restriction']),
@@ -97,43 +95,13 @@ export async function privacyRoutes(app) {
 
   app.post('/platform-admin/privacy-requests/:id/complete', { preHandler: requirePlatformAdmin }, async (request, reply) => {
     const id = z.uuid().parse(request.params.id);
-    const data = z.object({ decisionNotes: z.string().trim().max(5000).default('') }).parse(request.body || {});
+    const data = z.object({ decisionNotes: z.string().trim().min(20).max(5000), fulfilmentReference: z.string().trim().min(5).max(200), retentionReviewed: z.literal(true), fulfilled: z.literal(true) }).parse(request.body || {});
     const completed = await transaction(async client => {
       const { rows } = await client.query('SELECT * FROM privacy_requests WHERE id=$1 FOR UPDATE', [id]);
       const privacyRequest = rows[0];
       if (!privacyRequest || privacyRequest.status !== 'approved') return null;
-      // Do not certify a complete export or erasure while module data remains unprocessed.
-      if (['access','export','erasure','correction','objection','restriction'].includes(privacyRequest.kind)) return {manualReviewRequired:true};
-      let metadata = {};
-      if (privacyRequest.kind === 'export' || privacyRequest.kind === 'access') {
-        const user = await client.query('SELECT id,email,verified_at,created_at FROM users WHERE id=$1', [privacyRequest.user_id]);
-        const memberships = await client.query(
-          'SELECT organisation_id,role,active FROM memberships WHERE user_id=$1',
-          [privacyRequest.user_id]
-        );
-        metadata = { exportGeneratedAt: new Date().toISOString(), user: user.rows[0], memberships: memberships.rows };
-      }
-      if (privacyRequest.kind === 'erasure') {
-        const anonymisedEmail = `deleted-${privacyRequest.user_id}@invalid.local`;
-        const impossiblePassword = await hashPassword(randomBytes(32).toString('base64url'));
-        await client.query(
-          `UPDATE users SET email=$2,password_hash=$3,disabled_at=now(),
-             mfa_secret=NULL,mfa_pending=NULL,mfa_pending_until=NULL,mfa_last_step=-1,
-             mfa_secret_encrypted=NULL,mfa_pending_secret_encrypted=NULL,mfa_enabled_at=NULL
-           WHERE id=$1`,
-          [privacyRequest.user_id, anonymisedEmail, impossiblePassword]
-        );
-        await client.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1', [privacyRequest.user_id]);
-        await client.query('DELETE FROM auth_tokens WHERE user_id=$1', [privacyRequest.user_id]);
-        await client.query('DELETE FROM mfa_recovery_codes WHERE user_id=$1', [privacyRequest.user_id]);
-        await client.query('DELETE FROM user_mfa_recovery_codes WHERE user_id=$1', [privacyRequest.user_id]);
-        await client.query('UPDATE memberships SET active=false WHERE user_id=$1', [privacyRequest.user_id]);
-        metadata = {
-          erasedAt: new Date().toISOString(),
-          method: 'Account anonymised, credentials destroyed, sessions revoked and memberships deactivated',
-          retentionNote: 'Financial and audit records may be retained only where a lawful retention basis applies.'
-        };
-      }
+      // Manual completion only, after the officer confirms actual fulfilment outside this endpoint.
+      const metadata={method:'documented_manual_fulfilment',reference:data.fulfilmentReference,retentionReviewed:true,confirmedBy:request.user.id,confirmedAt:new Date().toISOString()};
       const updated = await client.query(
         `UPDATE privacy_requests SET status='completed',decision_note=$2,completion_metadata=$3,
            completed_at=now(),updated_at=now() WHERE id=$1 RETURNING *`,
@@ -145,7 +113,6 @@ export async function privacyRoutes(app) {
       return updated.rows[0];
     }, privilegedPool);
     if (!completed) return reply.code(409).send({ error: 'Approved privacy request required' });
-    if (completed.manualReviewRequired) return reply.code(409).send({error:'Full data inventory, lawful retention review and documented manual fulfilment required; automatic completion is disabled.'});
     return completed;
   });
 }
