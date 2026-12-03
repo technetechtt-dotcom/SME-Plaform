@@ -8,7 +8,7 @@ function Form({title,fields,submit,busy}:{title:string;fields:Field[];submit:(v:
  const [values,setValues]=useState<Record<string,string>>({});
  return <form className="space-y-3 rounded-xl border p-4" onSubmit={e=>{e.preventDefault();submit(values);}}><h3 className="font-semibold">{title}</h3>{fields.map(f=><label key={f.key} className="block text-sm">{f.label}{f.options?<select className={input} required={!f.optional} value={values[f.key]||''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}><option value="">Select</option>{f.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>:<input className={input} required={!f.optional} type={f.type||'text'} min={f.type==='number'?0:undefined} step={f.type==='number'?'any':undefined} value={values[f.key]||''} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</label>)}<button disabled={busy} className={btn}>Save</button></form>;
 }
-const opts=(values:string[])=>values.map(v=>({value:v,label:v.replaceAll('_',' ')}));
+const opts=(values:string[])=>values.map(v=>({value:v,label:v.replace(/_/g,' ')}));
 const rows=(data:Data|null,key:string,labels:string[])=>data?.[key]?.map(x=>({value:x.id,label:labels.map(k=>String(x[k]??'')).join(' · ')}))||[];
 export function EnterprisePanel({tenant,role}:{tenant:string;role:string}){
  const admin=['owner','admin'].includes(role),base='/organisations/'+tenant+'/enterprise',section=admin?'esd':'operations';
