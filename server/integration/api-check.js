@@ -152,6 +152,19 @@ async function main(){
  const privacy=await call('/privacy/requests',{cookie:sme,method:'POST',body:{requestType:'access',details:'Integration check'}});
  assert.equal(privacy.status,201,JSON.stringify(privacy.data));
 
+ // Expanded workspace authorization checks. These are actual HTTP requests.
+ for(const resource of ['incubation','development','learning','graduation','curriculum','ecosystem','enterprise/esd','enterprise/operations','advisory','advisory/funding','advanced','regional']){
+   assert.equal((await call('/organisations/'+b+'/'+resource,{cookie:admin})).status,403,resource+' foreign tenant');
+   assert.equal((await call(root+'/'+resource,{cookie:investor})).status,403,resource+' investor denied');
+ }
+ for(const resource of ['incubation','development','learning','graduation','curriculum','ecosystem','enterprise/esd','advisory/funding','advanced','regional']){
+   const response=await call(root+'/'+resource,{cookie:admin});assert.equal(response.status,200,resource+': '+JSON.stringify(response.data));
+ }
+ for(const resource of ['incubation','development','learning','graduation','curriculum','ecosystem','enterprise/operations','advisory','advanced','regional']){
+   const response=await call(root+'/'+resource,{cookie:sme});assert.equal(response.status,200,resource+': '+JSON.stringify(response.data));
+ }
+ assert.equal((await call(root+'/enterprise/esd',{cookie:sme})).status,403);
+ assert.equal((await call(root+'/enterprise/operations',{cookie:admin})).status,403);
  console.log('Integration checks passed: login, MFA disabled, tenant isolation, publication, applications, maker-checker, idempotency, document quarantine, passport sharing, investor reporting, billing and privacy');
 }
 try{await main();}catch(err){console.error(err);process.exitCode=1;}finally{await pool.end();}

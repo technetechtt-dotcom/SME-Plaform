@@ -13,7 +13,7 @@ import { Role } from './types/platform';
 
 export function App() {
   // Authenticated API portal is the production path. Demo dashboards remain available for UI/programme demos.
-  if (import.meta.env.VITE_DEMO_MODE !== 'true') {
+  if (import.meta.env.PROD || import.meta.env.VITE_DEMO_MODE !== 'true') {
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     const shared = path.match(/^\/shared-passport\/(.+)$/);

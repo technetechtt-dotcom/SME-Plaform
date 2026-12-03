@@ -76,6 +76,8 @@ jobs:
           for f in src/*.js test/*.js; do node --check "$f"; done
       - name: Apply real PostgreSQL migrations
         run: npm run migrate
+      - name: Verify migration rerun is idempotent
+        run: npm run migrate
       - name: Verify database row-level security under restricted tenant role
         run: node integration/rls-check.js
       - name: Start API and verify health and access denial
@@ -98,7 +100,7 @@ jobs:
           docker exec "$db" pg_dump -U postgres -Fc -f /tmp/sme-ci.dump sme_platform_test
           docker exec "$db" createdb -U postgres sme_restore_test
           docker exec "$db" pg_restore -U postgres -d sme_restore_test --exit-on-error /tmp/sme-ci.dump
-          for table in organisations enrolments development_milestones private_documents privacy_requests users; do
+          for table in organisations enrolments development_milestones private_documents privacy_requests users incubation_modules incubation_submissions enterprise_workbooks incubation_graduations alumni_followups development_review programme_events programme_event_rsvps learning_quizzes learning_attempts esd_cases esd_records business_customers business_stock business_transactions enterprise_funding_opportunities innovation_records enterprise_regions ecosystem_assets ecosystem_asset_requests ecosystem_directory ecosystem_opportunities ecosystem_requests; do
             original=$(docker exec "$db" psql -U postgres -d sme_platform_test -Atc "SELECT count(*) FROM $table")
             restored=$(docker exec "$db" psql -U postgres -d sme_restore_test -Atc "SELECT count(*) FROM $table")
             test "$original" = "$restored"

@@ -1,4 +1,5 @@
 import pg from 'pg';
+import {readdir} from 'node:fs/promises';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 const { Pool } = pg;
@@ -94,8 +95,11 @@ export async function tenantTransaction(orgId, userId, fn) {
 
 export async function databaseReady() {
   await rawPool.query('SELECT 1');
-  const { rows } = await rawPool.query('SELECT count(*)::int AS applied FROM schema_migrations');
-  return { status: 'ready', migrations: rows[0]?.applied || 0 };
+  const expected=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>/^\d+_.+\.sql$/.test(x));
+  const {rows}=await rawPool.query('SELECT filename FROM schema_migrations');
+  const applied=new Set(rows.map(r=>r.filename));
+  if(expected.some(x=>!applied.has(x)))throw Error('Required database migration missing');
+  return {status:'ready',migrations:expected.length};
 }
 
 export async function closePools() {

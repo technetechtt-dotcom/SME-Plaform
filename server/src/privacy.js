@@ -101,7 +101,9 @@ export async function privacyRoutes(app) {
     const completed = await transaction(async client => {
       const { rows } = await client.query('SELECT * FROM privacy_requests WHERE id=$1 FOR UPDATE', [id]);
       const privacyRequest = rows[0];
-      if (!privacyRequest || privacyRequest.status === 'completed') return null;
+      if (!privacyRequest || privacyRequest.status !== 'approved') return null;
+      // Do not certify a complete export or erasure while module data remains unprocessed.
+      if (['access','export','erasure','correction','objection','restriction'].includes(privacyRequest.kind)) return {manualReviewRequired:true};
       let metadata = {};
       if (privacyRequest.kind === 'export' || privacyRequest.kind === 'access') {
         const user = await client.query('SELECT id,email,verified_at,created_at FROM users WHERE id=$1', [privacyRequest.user_id]);
@@ -142,7 +144,8 @@ export async function privacyRoutes(app) {
       });
       return updated.rows[0];
     }, privilegedPool);
-    if (!completed) return reply.code(404).send({ error: 'Open privacy request not found' });
+    if (!completed) return reply.code(409).send({ error: 'Approved privacy request required' });
+    if (completed.manualReviewRequired) return reply.code(409).send({error:'Full data inventory, lawful retention review and documented manual fulfilment required; automatic completion is disabled.'});
     return completed;
   });
 }
