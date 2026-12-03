@@ -28,7 +28,7 @@ export async function documentRoutes(app){
  app.get('/organisations/:orgId/documents/:id/download',{preHandler:requireTenant},async(r,reply)=>{
   const k=key();if(!k)return reply.code(503).send({error:'Encrypted storage is not configured'});
   const id=z.uuid().parse(r.params.id);
-  const {rows:[d]}=await pool.query('SELECT * FROM private_documents WHERE organisation_id=$1 AND id=$2 AND ($3::boolean OR owner_id=$4 OR EXISTS(SELECT 1 FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id JOIN enrolments e ON e.id=m.enrolment_id WHERE v.document_id=private_documents.id AND v.organisation_id=$1 AND e.mentor_id=$4 AND $5='mentor'))',[r.tenant.id,id,admin(r),r.user.id,r.tenant.role]);
+  const {rows:[d]}=await pool.query('SELECT * FROM private_documents WHERE organisation_id=$1 AND id=$2 AND ($3::boolean OR owner_id=$4 OR EXISTS(SELECT 1 FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id JOIN enrolments e ON e.id=m.enrolment_id WHERE v.document_id=private_documents.id AND v.organisation_id=$1 AND e.mentor_id=$4 AND $5=\'mentor\'))',[r.tenant.id,id,admin(r),r.user.id,r.tenant.role]);
   if(!d)return reply.code(404).send({error:'Document not found'});
   const decipher=createDecipheriv('aes-256-gcm',k,d.iv);decipher.setAAD(Buffer.from(r.tenant.id+':'+id));decipher.setAuthTag(d.auth_tag);
   const bytes=Buffer.concat([decipher.update(d.ciphertext),decipher.final()]);
