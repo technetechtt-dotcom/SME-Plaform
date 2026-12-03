@@ -1,0 +1,3 @@
+# Graduation and alumni
+
+Migration 016 adds draft revision controls, completion issuance and revocation, and monthly self-reported alumni outcomes. Published curriculum remains immutable; adding curriculum modules after any graduation is blocked to protect the completed curriculum. Create a new programme for a new curriculum. An administrator can issue a completion record only when all modules are published and approved and existing milestones completed. The record is an institution-issued text download, not an accredited certificate or public verification service. Validate concurrency with milestone updates, cross-tenant roles, retention, revocation and migration execution before rollout. Alumni outcomes are self-reported, not independently verified.

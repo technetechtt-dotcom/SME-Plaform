@@ -24,10 +24,18 @@ export async function incubationRoutes(app) {
  app.post(root+'/modules',{preHandler:admin},async(r,reply)=>{
   const d=z.object({programmeId:uuid,title:z.string().trim().min(2).max(200),content:text,pathway:z.enum(['ideation','incubation','acceleration','enterprise','supplier']),position:z.number().int().min(1).max(1000)}).parse(r.body);
   const row=await tx(r,async c=>{
-   const {rows}=await c.query(`INSERT INTO incubation_modules(organisation_id,programme_id,title,content,pathway,position) SELECT $1,p.id,$3,$4,$5,$6 FROM programmes p WHERE p.organisation_id=$1 AND p.id=$2 ON CONFLICT(organisation_id,programme_id,position) DO NOTHING RETURNING *`,[r.tenant.id,d.programmeId,d.title,d.content,d.pathway,d.position]);
+   await c.query('SELECT id FROM programmes WHERE organisation_id=$1 AND id=$2 FOR UPDATE',[r.tenant.id,d.programmeId]);
+   const {rows}=await c.query(`INSERT INTO incubation_modules(organisation_id,programme_id,title,content,pathway,position) SELECT $1,p.id,$3,$4,$5,$6 FROM programmes p WHERE p.organisation_id=$1 AND p.id=$2 AND NOT EXISTS(SELECT 1 FROM incubation_graduations g WHERE g.organisation_id=p.organisation_id AND g.programme_id=p.id) ON CONFLICT(organisation_id,programme_id,position) DO NOTHING RETURNING *`,[r.tenant.id,d.programmeId,d.title,d.content,d.pathway,d.position]);
    if(rows[0])await audit(c,r,'incubation.module_created',rows[0].id);return rows[0];
   });
   return row?reply.code(201).send(row):reply.code(409).send({error:'Programme unavailable or position already used'});
+ });
+ app.patch(root+'/modules/:id/draft',{preHandler:admin},async(r,reply)=>{
+  const d=z.object({title:z.string().trim().min(2).max(200),content:text,revision:z.number().int().min(1)}).parse(r.body);
+  const row=await tx(r,async c=>{
+   const {rows}=await c.query('UPDATE incubation_modules SET title=$3,content=$4,revision=revision+1 WHERE organisation_id=$1 AND id=$2 AND NOT published AND revision=$5 RETURNING *',[r.tenant.id,uuid.parse(r.params.id),d.title,d.content,d.revision]);
+   if(rows[0])await audit(c,r,'incubation.draft_revised',rows[0].id);return rows[0];
+  });return row||reply.code(409).send({error:'Draft unavailable or revision changed'});
  });
  app.patch(root+'/modules/:id/publish',{preHandler:admin},async(r,reply)=>{
   const row=await tx(r,async c=>{
