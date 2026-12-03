@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
+import { StaffForms } from './StaffForms';
 import { OperationalPages } from './OperationalPages';
 
 type Member = { id: string; name: string; status: string; role: string };
@@ -234,6 +235,7 @@ export function ApiPortal() {
         {!tenant&&<p className="mt-3 text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
       </section>
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
+      {mode==='invite'&&token&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
       {showPlatformAdmin&&isPlatformAdmin&&<PlatformAdminPanel/>}
       {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate('programmes')}>Go to programmes</button></section>}
       {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate('programmes')}>Back to programmes</button></section>}
@@ -250,11 +252,13 @@ export function ApiPortal() {
           <input aria-label="New programme name" value={programmeName} onChange={e=>setProgrammeName(e.target.value)} minLength={2} required placeholder="New programme name" className="border rounded p-2 flex-1 min-w-44"/>
           <input aria-label="Programme description" value={description} onChange={e=>setDescription(e.target.value)} placeholder="Description" className="border rounded p-2 w-full"/><label className="text-sm">Budget (ZAR)<input type="number" min="0" max="10000000000" step="0.01" required value={budget} onChange={e=>setBudget(e.target.value)} className="border rounded p-2 block"/></label><button disabled={busy} className="rounded bg-gray-900 text-white px-4">Create draft</button>
         </form>}
+        {view==='tasks'&&staff&&<StaffForms key={tenant} tenant={tenant} kind="task" onSuccess={()=>setRefresh(x=>x+1)}/>}
         {view==='applications'&&active?.role==='beneficiary'&&<ApplyToProgramme tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>}
         {view==='members'&&admin&&<InviteMember tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>} 
         {view==='account'?<div className="space-y-3">
           <p className="text-sm">Account: {user.email}</p>
           <button className="rounded border px-3 py-2" onClick={()=>void exportAccount()}>Export account summary</button>
+          <button className="rounded border px-3 py-2 text-red-700" onClick={async()=>{if(!window.confirm('Disable your account and request deletion?'))return;try{await request('/auth/request-deletion',{method:'POST'});setUser(null);setMembers([]);setTenant('');setNotice('Account disabled pending retention review.');}catch(e){setError((e as Error).message);}}}>Request account deletion</button>
           <p className="text-xs text-gray-500">Full legal data-subject export and erasure workflows remain pending.</p>
         </div>:busy?<p role="status">Loading…</p>:items.length===0?<p className="text-gray-500">No records available.</p>:
           <ul className="divide-y">
@@ -278,6 +282,7 @@ export function ApiPortal() {
                 <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateApplication(item.id,'rejected')}>Reject</button>
               </div>}
               {view==='applications'&&admin&&'status' in item&&item.status==='approved'&&<button className="rounded border px-3 py-2" onClick={()=>void updateApplication(item.id,'enrolled')}>Enrol</button>}
+              {view==='programmes'&&admin&&'budget_cents' in item&&<button className="rounded border px-3 py-2" onClick={async()=>{const name=window.prompt('Programme name',item.name);if(!name)return;const description=window.prompt('Description',item.description);if(description===null)return;try{await request(`/organisations/${tenant}/programmes/${item.id}`,{method:'PATCH',body:JSON.stringify({name,description})});setRefresh(x=>x+1);}catch(e){setError((e as Error).message);}}}>Edit</button>}
               {view==='programmes'&&admin&&'status' in item&&item.status==='draft'&&<button className="border rounded px-3 py-2 text-sm" onClick={()=>void updateProgramme(item.id,'published')}>Publish</button>}
               {view==='programmes'&&admin&&'status' in item&&item.status==='published'&&<button className="border rounded px-3 py-2 text-sm" onClick={()=>void updateProgramme(item.id,'archived')}>Archive</button>}
             </li>)}

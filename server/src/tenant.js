@@ -68,6 +68,10 @@ export async function tenantRoutes(app) {
     if(!result)return reply.code(400).send({error:'Invalid, expired or mismatched invitation'});
     return {ok:true};
   });
+  app.get('/organisations/:orgId/participants',{preHandler:requireStaff},async request=>{
+    const {rows}=await pool.query(`SELECT u.id,u.email,m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.organisation_id=$1 AND m.active AND u.disabled_at IS NULL AND m.role IN ('mentor','beneficiary') ORDER BY u.email`,[request.tenant.id]);
+    return {data:rows};
+  });
   app.get('/organisations/:orgId/programmes',{preHandler:requireTenant},async request=>{
     const q=paging(request);
     const {rows}=await pool.query(`SELECT * FROM programmes WHERE organisation_id=$1 AND name ILIKE $2 AND ($5::boolean OR status='published') ORDER BY created_at DESC LIMIT $3 OFFSET $4`,

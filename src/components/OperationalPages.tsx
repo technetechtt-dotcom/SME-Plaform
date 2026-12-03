@@ -1,3 +1,4 @@
+import { StaffForms } from './StaffForms';
 import { useCallback,useEffect,useState, type FormEvent } from 'react';
 const base=(import.meta.env.VITE_API_BASE_URL||'').replace(/\/$/,'');
 type RecordRow={id:string;[key:string]:unknown};
@@ -77,6 +78,7 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
    <button type="button" className="border rounded px-3 py-2 text-sm" onClick={()=>void load()}>Refresh</button></div>
   {error&&<p role="alert" className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
   {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-700">{notice}</p>}
+  {view==='sessions'&&['owner','admin','mentor'].includes(role)&&<StaffForms key={tenant} tenant={tenant} kind="session" onSuccess={()=>setRefresh(n=>n+1)}/>}
   {view==='returns'&&canSubmitReturns&&<form onSubmit={submitReturn} className="rounded-lg border p-4 space-y-3">
    <h3 className="font-semibold">Submit monthly return</h3>
    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
