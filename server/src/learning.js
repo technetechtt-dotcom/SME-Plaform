@@ -55,7 +55,7 @@ export async function learningRoutes(app){
   doc.fontSize(24).text(g.email,{align:'center'}).moveDown();
   doc.fontSize(18).text(g.programme_name,{align:'center'}).moveDown();
   doc.fontSize(12).text('Approved modules: '+g.module_count+'  |  Issued: '+new Date(g.issued_at).toISOString().slice(0,10),{align:'center'}).moveDown();
-  doc.fontSize(10).text('Record ID: '+g.id,{align:'center'}).text('Institution-issued completion record; not an accredited qualification.',{align:'center'});
+  doc.fontSize(10).text('Record ID: '+g.id,{align:'center'}).text('Verify at: '+(process.env.WEB_ORIGIN || 'http://localhost:5173')+'/verify-certificate',{align:'center'}).text('Institution-issued completion record; not an accredited qualification.',{align:'center'});
   doc.end();return reply.header('Content-Type','application/pdf').header('Content-Disposition','attachment; filename="completion-'+g.id+'.pdf"').send(await done);
  });
 }

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { CertificateVerification } from './components/CertificateVerification';
 import { ApiPortal } from './components/ApiPortal';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { FeaturesPage, InvestorDemoPage, MarketingHome, PricingPage, SecurityPage, SharedPassportPage } from './components/PublicPages';
@@ -17,7 +18,8 @@ export function App() {
     const params = new URLSearchParams(window.location.search);
     const shared = path.match(/^\/shared-passport\/(.+)$/);
     let publicPage: ReactNode = null;
-    if (shared) publicPage = <SharedPassportPage token={decodeURIComponent(shared[1])} />;
+    if (path === '/verify-certificate') publicPage = <CertificateVerification initialId={params.get('id') || ''}/>;
+    else if (shared) publicPage = <SharedPassportPage token={decodeURIComponent(shared[1])} />;
     else if (path === '/investor-demo') publicPage = <InvestorDemoPage />;
     else if (path === '/pricing') publicPage = <PricingPage />;
     else if (path === '/security') publicPage = <SecurityPage />;

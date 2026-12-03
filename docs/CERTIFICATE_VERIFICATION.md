@@ -1,0 +1,3 @@
+# Public verification
+
+Migration 020 provides a narrow security-definer lookup by random UUID. Public verification returns issuer, programme, issue date and current status only. No beneficiary identity or revocation reason is returned. Verify the runtime login has EXECUTE permission, confirm definer ownership and validate no enumeration or private-data access in staging. Certificate verification does not establish holder identity or accreditation.
