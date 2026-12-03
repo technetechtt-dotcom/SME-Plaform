@@ -1,0 +1,3 @@
+# Learning collaboration
+
+Adds scoped programme forums and enrolment conversations, reusable development plan templates, mentor availability and transactional appointment booking, staff-recorded workshop attendance, live upcoming/overdue course and plan indicators, and authenticated PDF progress reports. No scheduled email, task escalation worker, real-time messaging, independent course catalogue or full programme builder yet. Administrators can see individual conversations for oversight. Test same-tenant isolation, booking races, attendance and report permissions before rollout.
