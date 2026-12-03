@@ -1,0 +1,76 @@
+services:
+  db:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "log_min_messages=warning"]
+    environment:
+      POSTGRES_DB: sme_platform
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d sme_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: ["security"]
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping", "3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # Owner connection is used by migrations at boot. In hardened deployments,
+      # set DATABASE_RUNTIME_URL to a login that inherits the sme_runtime role,
+      # DATABASE_ADMIN_URL to sme_platform_operator and DATABASE_READONLY_URL to
+      # sme_readonly. The fallbacks keep local evaluation one command.
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/sme_platform
+      DATABASE_RUNTIME_URL: ${DATABASE_RUNTIME_URL:-}
+      DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL:-}
+      DATABASE_READONLY_URL: ${DATABASE_READONLY_URL:-}
+      WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:-http://localhost:8080}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+      SESSION_DAYS: ${SESSION_DAYS:-7}
+      # Local-evaluation key only (hex-encoded 32 bytes). MUST be overridden
+      # with a unique key in every real deployment.
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-64656d6f2d6f6e6c792d6b65792d6e6f742d612d7265616c2d73656372657421}
+      DOCUMENT_ENCRYPTION_KEY: ${DOCUMENT_ENCRYPTION_KEY:-64656d6f2d6f6e6c792d6b65792d6e6f742d612d7265616c2d73656372657421}
+      BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:-local-billing-webhook-secret-change-me}
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    ports:
+      - "${API_PORT:-4000}:4000"
+
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_DEMO_MODE: "false"
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  db-data:

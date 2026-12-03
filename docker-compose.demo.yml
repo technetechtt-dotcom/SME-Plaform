@@ -1,0 +1,56 @@
+# Isolated investor demonstration stack.
+# Uses a completely separate database volume, network, ports and seed data.
+# Synthetic records only — never point these services at production data.
+# Usage:
+#   docker compose -f docker-compose.demo.yml up --build
+#   docker compose -f docker-compose.demo.yml exec -e DEMO_SEED=true demo-api node src/seed-investor-demo.js
+# Demo logins (synthetic): owner@demo.invalid / investor@demo.invalid
+# Password for both: DemoOnly!2345 (change before sharing externally)
+services:
+  demo-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sme_platform_demo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-demo-only
+    volumes:
+      - demo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sme_platform_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  demo-api:
+    build: ./server
+    networks:
+      default:
+        aliases: [api]
+    depends_on:
+      demo-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://postgres:postgres-demo-only@demo-db:5432/sme_platform_demo
+      WEB_ORIGIN: http://localhost:8081
+      PUBLIC_APP_URL: http://localhost:8081
+      MFA_ENCRYPTION_KEY: "64656d6f2d6f6e6c792d6b65792d6e6f742d612d7265616c2d73656372657421"
+      DOCUMENT_ENCRYPTION_KEY: "64656d6f2d6f6e6c792d6b65792d6e6f742d612d7265616c2d73656372657421"
+      BILLING_WEBHOOK_SECRET: demo-only-not-a-real-secret
+    ports:
+      - "4001:4000"
+
+  demo-web:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_DEMO_MODE: "false"
+    depends_on:
+      - demo-api
+    ports:
+      - "8081:80"
+
+volumes:
+  demo-db-data:

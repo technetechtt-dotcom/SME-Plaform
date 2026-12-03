@@ -3,7 +3,7 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import { pool,tenantContext } from './db.js';
+import { tenantContext,databaseReady } from './db.js';
 import { ZodError } from 'zod';
 import { investmentRoutes } from './investment.js';
 import { intelligenceRoutes } from './intelligence.js';
@@ -11,7 +11,10 @@ import { documentRoutes } from './documents.js';
 import { authRoutes } from './auth.js';
 import { tenantRoutes } from './tenant.js';
 import { platformAdminRoutes } from './platform-admin.js';
-const app=Fastify({logger:true,bodyLimit:1024*1024,trustProxy:false});
+import { privacyRoutes } from './privacy.js';
+import { investorRoutes } from './investor.js';
+import { commercialRoutes } from './commercial.js';
+const app=Fastify({logger:true,bodyLimit:15*1024*1024,trustProxy:false});
 const origin=process.env.WEB_ORIGIN || 'http://localhost:5173';
 await app.register(helmet);
 await app.register(cookie);
@@ -19,6 +22,8 @@ await app.register(cors,{origin,credentials:true,methods:['GET','POST','PATCH','
 await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
 app.addHook('onRequest',(_request,_reply,done)=>tenantContext(done));
 app.addHook('onRequest',async(request,reply)=>{
+  // Public share links and signed billing webhooks are not browser requests.
+  if(request.url.startsWith('/api/public/')||request.url==='/api/billing/webhook') return;
   if(['POST','PATCH','PUT','DELETE'].includes(request.method)){
     const sent=request.headers.origin;
     // Browser cookie writes must originate from the configured application.
@@ -31,13 +36,16 @@ app.setErrorHandler((error,request,reply)=>{
   request.log.error(error);
   return reply.code(500).send({error:'Internal server error'});
 });
-app.get('/health',async()=>({status:'ok'}));
-app.get('/ready',async(_request,reply)=>{try{await pool.query('SELECT 1');return {status:'ready'};}catch{return reply.code(503).send({status:'unavailable'});}});
+app.get('/health',async()=>({status:'ok',service:'edp-connect-api'}));
+app.get('/ready',async(_request,reply)=>{try{return await databaseReady();}catch{return reply.code(503).send({status:'unavailable'});}});
 await app.register(authRoutes,{prefix:'/api'});
 await app.register(tenantRoutes,{prefix:'/api'});
 await app.register(documentRoutes,{prefix:'/api'});
 await app.register(intelligenceRoutes,{prefix:'/api'});
 await app.register(investmentRoutes,{prefix:'/api'});
 await app.register(platformAdminRoutes,{prefix:'/api'});
+await app.register(privacyRoutes,{prefix:'/api'});
+await app.register(investorRoutes,{prefix:'/api'});
+await app.register(commercialRoutes,{prefix:'/api'});
 try {await app.listen({host:'0.0.0.0',port:Number(process.env.PORT||4000)});}
 catch(error){app.log.error(error);process.exit(1);}

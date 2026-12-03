@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 type Organisation={id:string;name:string;slug:string;status:'pending'|'active'|'suspended'};
+type Row=Record<string,unknown>;
+const money=(cents:unknown)=>`R ${(Number(cents||0)/100).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const base=(import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/,'');
 async function api(path:string,options:RequestInit={}) {
  const res=await fetch(base+path,{...options,credentials:'include',headers:{'Content-Type':'application/json',...options.headers}});
@@ -19,6 +21,25 @@ export function PlatformAdminPanel(){
   finally{setBusy(false);}
  },[status]);
  useEffect(()=>{void load();},[load]);
+ const [commercial,setCommercial]=useState<{metrics:Row;planMix:Row[]}|null>(null);
+ const [privacy,setPrivacy]=useState<Row[]>([]);
+ const loadOps=useCallback(async()=>{
+  try{
+   const [c,p]=await Promise.all([api('/platform-admin/commercial'),api('/platform-admin/privacy-requests')]);
+   setCommercial(c);setPrivacy(p.data);
+  }catch(e){setError((e as Error).message);}
+ },[]);
+ useEffect(()=>{void loadOps();},[loadOps]);
+ const privacyAction=async(id:string,action:'review'|'approved'|'refused'|'complete')=>{
+  const notes=window.prompt('Decision notes (recorded for audit)')||'';
+  setBusy(true);setError('');
+  try{
+   if(action==='complete')await api('/platform-admin/privacy-requests/'+id+'/complete',{method:'POST',body:JSON.stringify({decisionNotes:notes})});
+   else await api('/platform-admin/privacy-requests/'+id,{method:'PATCH',body:JSON.stringify({status:action,decisionNotes:notes})});
+   await loadOps();
+  }catch(e){setError((e as Error).message);}
+  finally{setBusy(false);}
+ };
  const decide=async (id:string,next:'active'|'suspended')=>{
   if(!window.confirm(next==='active'?'Approve this organisation?':'Suspend this organisation?'))return;
   setBusy(true);setError('');
@@ -46,5 +67,34 @@ export function PlatformAdminPanel(){
     </div>
    </li>)}
   </ul>
+  {commercial&&<div className="border-t pt-4 space-y-3">
+   <h3 className="font-semibold">Commercial performance</h3>
+   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+    {[
+     ['Organisations',commercial.metrics.organisations],['Active subscriptions',commercial.metrics.active_subscriptions],
+     ['Monthly recurring revenue',money(commercial.metrics.mrr_cents)],['Collected to date',money(commercial.metrics.collected_cents)],
+     ['Outstanding invoices',money(commercial.metrics.outstanding_cents)],['Open support tickets',commercial.metrics.open_support_tickets],
+     ['Open privacy requests',commercial.metrics.open_privacy_requests],['Quarantined documents',commercial.metrics.quarantined_documents]
+    ].map(([k,v])=><div key={String(k)} className="border rounded-lg p-3"><p className="text-xs text-gray-500">{String(k)}</p><p className="text-lg font-semibold">{String(v)}</p></div>)}
+   </div>
+   <p className="text-sm text-gray-600">Plan mix: {commercial.planMix.map(p=>`${String(p.name)} · ${String(p.subscriptions)}`).join('  |  ')||'—'}</p>
+  </div>}
+  <div className="border-t pt-4 space-y-3">
+   <h3 className="font-semibold">Privacy request administration</h3>
+   <p className="text-sm text-gray-600">Data-subject requests with statutory due dates. Completing an erasure request anonymises the account and destroys credentials immediately.</p>
+   {privacy.length===0?<p className="text-sm">No privacy requests.</p>:
+   <ul className="divide-y">
+    {privacy.map(r=><li key={String(r.id)} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+     <div><p className="font-medium capitalize">{String(r.request_type)} — {String(r.status)}</p>
+      <p className="text-sm text-gray-500">{String(r.requester_email)} · due {r.due_at?new Date(String(r.due_at)).toLocaleDateString('en-ZA'):'—'}{r.details?` · ${String(r.details)}`:''}</p></div>
+     {r.status!=='completed'&&<div className="flex gap-2 flex-wrap">
+      {r.status==='pending'&&<button disabled={busy} type="button" onClick={()=>void privacyAction(String(r.id),'review')} className="rounded border px-3 py-2 disabled:opacity-50">Start review</button>}
+      {(r.status==='pending'||r.status==='review')&&<><button disabled={busy} type="button" onClick={()=>void privacyAction(String(r.id),'approved')} className="rounded border px-3 py-2 disabled:opacity-50">Approve</button>
+      <button disabled={busy} type="button" onClick={()=>void privacyAction(String(r.id),'refused')} className="rounded border px-3 py-2 disabled:opacity-50">Refuse</button></>}
+      {r.status==='approved'&&<button disabled={busy} type="button" onClick={()=>void privacyAction(String(r.id),'complete')} className="rounded bg-gray-900 text-white px-3 py-2 disabled:opacity-50">Complete</button>}
+     </div>}
+    </li>)}
+   </ul>}
+  </div>
  </section>;
 }

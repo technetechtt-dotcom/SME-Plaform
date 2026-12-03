@@ -12,6 +12,10 @@ import { EnrolmentPages } from './EnrolmentPages';
 import { Overview } from './Overview';
 import { StaffForms } from './StaffForms';
 import { OperationalPages } from './OperationalPages';
+import {
+  BillingPanel, InvestorPanel, MfaGate, OnboardingPanel, PassportsPanel,
+  PrivacyPanel, SupportPanel, type MfaState
+} from './EnterpriseModules';
 
 type Member = { id: string; name: string; status: string; role: string };
 type User = { id: string; email: string };
@@ -19,8 +23,23 @@ type Programme = { id: string; name: string; description: string; status: string
 type Task = { id: string; title: string; status: string; due_at: string | null; evidence_note:string; review_note:string };
 type Application = { id: string; business_name: string; status: string };
 type MemberItem = {id:string;email:string;role:string;active:boolean};
-type View = 'investment' | 'institutional' | 'impact-report' | 'milestone-evidence' | 'growth-passport' | 'documents' | 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
-const pages: View[] = ['investment','institutional','impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit'];
+type View = 'investment' | 'institutional' | 'impact-report' | 'milestone-evidence' | 'growth-passport' | 'documents' | 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit'
+  | 'investor-hub' | 'passports' | 'billing' | 'support' | 'onboarding';
+const pages: View[] = ['investment','institutional','impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit','investor-hub','passports','billing','support','onboarding'];
+const moduleViews: View[] = ['investor-hub','passports','billing','support','onboarding'];
+const navGroups: Array<{ label: string; views: View[] }> = [
+  { label: 'Workspace', views: ['overview', 'programmes', 'tasks', 'applications', 'enrolments', 'milestones'] },
+  { label: 'Evidence & growth', views: ['documents', 'milestone-evidence', 'growth-passport', 'passports', 'returns', 'sessions', 'signoffs'] },
+  { label: 'Investor', views: ['investment', 'investor-hub', 'institutional', 'impact-report'] },
+  { label: 'Operations', views: ['members', 'audit'] },
+  { label: 'Commercial', views: ['billing', 'support', 'onboarding'] },
+  { label: 'Account', views: ['account'] }
+];
+const viewLabels: Partial<Record<View, string>> = {
+  'investor-hub': 'Due-diligence hub', passports: 'Passport sharing', billing: 'Billing & branding',
+  support: 'Support', onboarding: 'Onboarding', 'growth-passport': 'Growth Passport',
+  'milestone-evidence': 'Milestone evidence', 'impact-report': 'Impact report'
+};
 function pageFromUrl(): View | null {
   const p=window.location.pathname;
   if(p==='/'||p==='/app'||p==='/app/')return 'overview';
@@ -71,25 +90,36 @@ export function ApiPortal() {
   const [description,setDescription]=useState('');
   const [budget,setBudget]=useState('0');
   const [refresh,setRefresh]=useState(0);
+  const [mfa,setMfa]=useState<MfaState|null>(null);
+  const [branding,setBranding]=useState<{brand_name?:string;logo_url?:string;primary_color?:string;accent_color?:string}|null>(null);
   const memberships = members ?? [];
   const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
   const staff=admin||active?.role==='mentor';
-  const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View]:[])];
+  const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account','support','onboarding',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View,'investor-hub' as View,'billing' as View]:[]),...(admin||active?.role==='beneficiary'?['passports' as View]:[])];
   const forbidden=!!tenant&&!allowedViews.includes(view);
   const home:View=active?.role==='investor'?'investment':active?.role==='government'?'institutional':'overview';
   useEffect(()=>{if(tenant&&view==='overview'&&home!=='overview'){setView(home);window.history.replaceState(null,'','/app/'+home);}},[tenant,view,home]);
   const readUser=useCallback(async()=>{
     try {
-      const result=await request<{user:User;memberships:Member[]}>('/auth/me');
+      const result=await request<{user:User;memberships:Member[];mfa?:MfaState}>('/auth/me');
       const nextMembers = Array.isArray(result.memberships) ? result.memberships : [];
       setUser(result.user);
+      setMfa(result.mfa ?? null);
       setMembers(nextMembers);
       const platform=await request<{isPlatformAdmin:boolean}>('/platform-admin/me').catch(()=>({isPlatformAdmin:false}));
       setIsPlatformAdmin(platform.isPlatformAdmin);
       setTenant(old=>nextMembers.some(m=>m.id===old&&m.status==='active')?old:(nextMembers.find(m=>m.status==='active')?.id||''));
-    } catch { setUser(null);setMembers([]);setTenant('');setIsPlatformAdmin(false);}
+    } catch { setUser(null);setMembers([]);setTenant('');setIsPlatformAdmin(false);setMfa(null);}
   },[]);
+  useEffect(()=>{
+    if(!tenant){setBranding(null);return;}
+    let cancelled=false;
+    void request<{brand_name?:string;logo_url?:string;primary_color?:string;accent_color?:string}>(`/organisations/${tenant}/branding`)
+      .then(result=>{if(!cancelled)setBranding(result);})
+      .catch(()=>{if(!cancelled)setBranding(null);});
+    return()=>{cancelled=true;};
+  },[tenant]);
   useEffect(()=>{
     const pop=()=>{const next=pageFromUrl();if(next){setView(next);setRouteMissing(false);}else setRouteMissing(true);};
     window.addEventListener('popstate',pop);
@@ -108,7 +138,7 @@ export function ApiPortal() {
     const run=async()=>{
       setBusy(true);setError('');
       try {
-        if(view==='investment'||view==='institutional'||view==='impact-report'||view==='milestone-evidence'||view==='growth-passport'||view==='documents'||view==='enrolments'||view==='milestones'||view==='overview'||view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'){setItems([]);return;}
+        if(view==='investment'||view==='institutional'||view==='impact-report'||view==='milestone-evidence'||view==='growth-passport'||view==='documents'||view==='enrolments'||view==='milestones'||view==='overview'||view==='account'||view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'||moduleViews.includes(view)){setItems([]);return;}
         const endpoint=view==='members'?'users':view==='applications'&&active?.role==='beneficiary'?'my-applications':view;
         const result=await request<{data:typeof items}>(`/organisations/${tenant}/${endpoint}`);
         if(!cancelled)setItems(result.data);
@@ -148,7 +178,7 @@ export function ApiPortal() {
     finally{setBusy(false);}
   };
   const logout=async()=>{
-    try{await request('/auth/logout',{method:'POST'});}finally{setUser(null);setMembers([]);setTenant('');setItems([]);setShowPlatformAdmin(false);}
+    try{await request('/auth/logout',{method:'POST'});}finally{setUser(null);setMembers([]);setTenant('');setItems([]);setShowPlatformAdmin(false);setMfa(null);}
   };
   const createProgramme=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');
@@ -231,37 +261,68 @@ export function ApiPortal() {
       </div>
     </main>;
   }
-  return <div className="min-h-screen bg-gray-50">
-    <header className="bg-white border-b p-4 flex items-center justify-between gap-3 flex-wrap">
-      <div><h1 className="font-semibold text-lg">EDP Connect</h1><p className="text-xs text-gray-600">{user.email}</p></div>
+  if(mfa?.required&&!mfa.enrolled){
+    return <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white p-7 rounded-xl shadow border space-y-4" data-testid="mfa-gate">
+        <h1 className="text-2xl font-semibold">EDP Connect</h1>
+        <p className="text-sm text-gray-600">{user.email}</p>
+        <MfaGate onVerified={()=>{void readUser();}}/>
+        <button className="text-sm underline text-gray-600" onClick={()=>void logout()}>Sign out</button>
+      </div>
+    </main>;
+  }
+  const brandName=branding?.brand_name||active?.name||'EDP Connect';
+  const primary=/^#[0-9a-fA-F]{6}$/.test(branding?.primary_color||'')?(branding?.primary_color as string):'#111827';
+  return <div className="min-h-screen bg-gray-50 md:flex">
+    <aside className="bg-white border-b md:border-b-0 md:border-r md:w-72 md:shrink-0 p-4 space-y-4">
+      <div className="flex items-center gap-3">
+        {branding?.logo_url?<img src={branding.logo_url} alt="" className="h-9 w-9 rounded object-contain"/>:null}
+        <div className="min-w-0"><h1 className="font-semibold text-lg leading-tight truncate">{brandName}</h1><p className="text-xs text-gray-600 break-all">{user.email}</p></div>
+      </div>
+      <label className="block text-sm font-medium">Organisation
+        <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);const role=memberships.find(m=>m.id===e.target.value)?.role;navigate(role==='investor'?'investment':role==='government'?'institutional':'overview');}} className="mt-2 w-full rounded-md border p-2">
+          {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
+          {!memberships.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
+        </select>
+      </label>
+      {!tenant&&<p className="text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
+      {(tenant||view==='account')&&<nav aria-label="Portal pages" className="flex md:flex-col gap-4 overflow-x-auto pb-1">
+        {navGroups.map(group=>{
+          const views=(tenant?group.views.filter(v=>allowedViews.includes(v)):group.views.filter(v=>v==='account'));
+          if(!views.length)return null;
+          return <div key={group.label} className="min-w-max md:min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{group.label}</p>
+            <div className="flex md:flex-col gap-1">
+              {views.map(item=><button key={item} aria-current={view===item&&!showPlatformAdmin?'page':undefined} onClick={()=>navigate(item)}
+                className={`rounded px-3 py-2 text-sm text-left whitespace-nowrap capitalize ${view===item&&!showPlatformAdmin?'text-white':'text-gray-700 hover:bg-gray-100'}`}
+                style={view===item&&!showPlatformAdmin?{backgroundColor:primary}:undefined}>{viewLabels[item]||item}</button>)}
+            </div>
+          </div>;
+        })}
+      </nav>}
+      {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2 w-full text-left text-sm">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
       <div className="flex items-center gap-2">
         <button onClick={()=>setRefresh(x=>x+1)} className="rounded border p-2" aria-label="Refresh records"><RefreshCwIcon size={18}/></button>
-        <button onClick={()=>void logout()} className="rounded border p-2 flex gap-2 items-center"><LogOutIcon size={18}/>Sign out</button>
+        <button onClick={()=>void logout()} className="rounded border p-2 flex gap-2 items-center text-sm"><LogOutIcon size={18}/>Sign out</button>
       </div>
-    </header>
-    <main className="max-w-5xl mx-auto p-4 md:p-6 space-y-5">
+    </aside>
+    <main className="flex-1 min-w-0 w-full max-w-6xl p-4 md:p-6 space-y-5">
       {error&&<Warning message={error}/>}
       {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-800">{notice}</p>}
-      <section className="bg-white rounded-lg border p-4">
-        <label className="block text-sm font-medium">Organisation
-          <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);const role=memberships.find(m=>m.id===e.target.value)?.role;navigate(role==='investor'?'investment':role==='government'?'institutional':'overview');}} className="mt-2 w-full rounded-md border p-2">
-            {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
-            {!memberships.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
-          </select>
-        </label>
-        {!tenant&&<p className="mt-3 text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
-      </section>
-      {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
       {token&&pendingInvite&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setPendingInvite(false);setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
       {showPlatformAdmin&&isPlatformAdmin&&<PlatformAdminPanel/>}
       {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate(home)}>Go to workspace</button></section>}
       {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate(home)}>Back to workspace</button></section>}
-      {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<><nav aria-label="Portal pages" className="flex gap-2 flex-wrap items-center">
-        {(tenant?allowedViews:['account' as View]).map(item=><button key={item} aria-current={view===item?'page':undefined} onClick={()=>navigate(item)}
-          className={`rounded px-3 py-2 text-sm capitalize ${view===item?'bg-gray-900 text-white':'bg-white border text-gray-700'}`}>{item}</button>)}
-      </nav>
+      {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<>
       <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
-        {view==='investment'||view==='institutional'?<StakeholderPage key={tenant+view} tenant={tenant} role={active?.role||''} view={view}/>:view==='impact-report'?<ImpactReport key={tenant} tenant={tenant}/>:view==='milestone-evidence'?<EvidencePage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='growth-passport'?<GrowthPassport key={tenant} tenant={tenant} role={active?.role||''}/>:view==='documents'?<DocumentsPage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='enrolments'||view==='milestones'?<EnrolmentPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||''} view={view}/>:view==='overview'?<Overview key={`${tenant}:${refresh}`} tenant={tenant} onNavigate={navigate}/>:view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
+        {moduleViews.includes(view)?<>
+        <h2 className="text-xl font-semibold">{viewLabels[view]||view}</h2>
+        {view==='investor-hub'&&<InvestorPanel key={`${tenant}:${refresh}`} tenant={tenant} role={active?.role||'viewer'}/>}
+        {view==='passports'&&<PassportsPanel key={`${tenant}:${refresh}`} tenant={tenant} role={active?.role||'viewer'}/>}
+        {view==='billing'&&<BillingPanel key={`${tenant}:${refresh}`} tenant={tenant}/>}
+        {view==='support'&&<SupportPanel key={`${tenant}:${refresh}`} tenant={tenant}/>}
+        {view==='onboarding'&&<OnboardingPanel key={`${tenant}:${refresh}`} tenant={tenant}/>}
+        </>:view==='investment'||view==='institutional'?<StakeholderPage key={tenant+view} tenant={tenant} role={active?.role||''} view={view}/>:view==='impact-report'?<ImpactReport key={tenant} tenant={tenant}/>:view==='milestone-evidence'?<EvidencePage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='growth-passport'?<GrowthPassport key={tenant} tenant={tenant} role={active?.role||''}/>:view==='documents'?<DocumentsPage key={tenant} tenant={tenant} role={active?.role||''}/>:view==='enrolments'||view==='milestones'?<EnrolmentPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||''} view={view}/>:view==='overview'?<Overview key={`${tenant}:${refresh}`} tenant={tenant} onNavigate={navigate}/>:view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
           ? <OperationalPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||'viewer'} view={view} currentUserId={user.id}/>
           : <>
         <h2 className="text-xl font-semibold capitalize">{view}</h2>
@@ -277,7 +338,7 @@ export function ApiPortal() {
           <MfaSettings/>
           <button className="rounded border px-3 py-2" onClick={()=>void exportAccount()}>Export account summary</button>
           <button className="rounded border px-3 py-2 text-red-700" onClick={async()=>{if(!window.confirm('Disable your account and request deletion?'))return;try{await request('/auth/request-deletion',{method:'POST'});setUser(null);setMembers([]);setTenant('');setNotice('Account disabled pending retention review.');}catch(e){setError((e as Error).message);}}}>Request account deletion</button>
-          <p className="text-xs text-gray-500">Full legal data-subject export and erasure workflows remain pending.</p>
+          <PrivacyPanel/>
         </div>:busy?<p role="status">Loading…</p>:items.length===0?<p className="text-gray-500">No records available.</p>:
           <ul className="divide-y">
             {items.map(item=><li key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -286,7 +347,7 @@ export function ApiPortal() {
               </div>
               {view==='members'&&active?.role==='owner'&&'email' in item&&item.role!=='owner'&&<div className="flex gap-2 flex-wrap">
                 <label className="text-xs">Role<select aria-label={`Role for ${item.email}`} value={item.role} onChange={e=>void updateMember(item.id,{role:e.target.value})} className="block border rounded p-2">
-                {['admin','mentor','beneficiary','viewer'].map(r=><option key={r} value={r}>{r}</option>)}
+                {['admin','mentor','beneficiary','investor','government','viewer'].map(r=><option key={r} value={r}>{r}</option>)}
                 </select></label>
                 <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateMember(item.id,{active:!item.active})}>{item.active?'Deactivate':'Reactivate'}</button>
               </div>}

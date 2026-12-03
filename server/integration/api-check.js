@@ -1,7 +1,29 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { pool } from '../src/db.js';
 import { hashPassword } from '../src/security.js';
+
+const BASE32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Decode(input){
+ const clean=input.toUpperCase().replace(/=+$/g,'');
+ let bits=0,value=0;const bytes=[];
+ for(const char of clean){value=(value<<5)|BASE32.indexOf(char);bits+=5;if(bits>=8){bytes.push((value>>>(bits-8))&255);bits-=8;}}
+ return Buffer.from(bytes);
+}
+function totp(secret,timestamp=Date.now()){
+ const message=Buffer.alloc(8);message.writeBigUInt64BE(BigInt(Math.floor(timestamp/1000/30)));
+ const hash=createHmac('sha1',base32Decode(secret)).update(message).digest();
+ const offset=hash[hash.length-1]&0x0f;
+ const binary=((hash[offset]&0x7f)<<24)|((hash[offset+1]&0xff)<<16)|((hash[offset+2]&0xff)<<8)|(hash[offset+3]&0xff);
+ return String(binary%1000000).padStart(6,'0');
+}
+async function enrolMfa(call,cookie){
+ const setup=await call('/auth/mfa/setup',{cookie,method:'POST',body:{password:pwd}});
+ assert.equal(setup.status,200,JSON.stringify(setup.data));
+ const enable=await call('/auth/mfa/enable',{cookie,method:'POST',body:{code:totp(setup.data.secret),password:pwd}});
+ assert.equal(enable.status,200,JSON.stringify(enable.data));
+ assert.equal(enable.data.recoveryCodes.length,8);
+}
 
 const origin=process.env.WEB_ORIGIN||'http://localhost:5173';
 const api='http://127.0.0.1:'+Number(process.env.PORT||4000)+'/api';
@@ -41,6 +63,10 @@ async function main(){
   return r.cookie;
  };
  const admin=await login(adminEmail), mentor=await login(mentorEmail), sme=await login(smeEmail);
+ // Privileged accounts must complete mandatory MFA before tenant access.
+ assert.equal((await call('/organisations/'+a+'/programmes',{cookie:admin})).status,403,'privileged session blocked before MFA');
+ await enrolMfa(call,admin);
+ assert.equal((await call('/organisations/'+a+'/programmes',{cookie:admin})).status,200,'MFA-verified admin session accepted');
  assert.equal((await call('/organisations/'+b+'/programmes',{cookie:admin})).status,403,'cross-tenant access denied');
  const created=await call('/organisations/'+a+'/programmes',{cookie:admin,method:'POST',body:{name:'Test programme',budgetCents:10000}});
  assert.equal(created.status,201,JSON.stringify(created.data));
@@ -107,6 +133,47 @@ async function main(){
  const {rows}=await pool.query('SELECT COUNT(*)::int AS count, COALESCE(SUM(amount_cents),0)::bigint AS total FROM ledger_entries WHERE organisation_id=$1',[a]);
  assert.equal(rows[0].count,1);
  assert.equal(BigInt(rows[0].total),5000n);
- console.log('Integration checks passed: login, tenant isolation, publication, applications, maker-checker and idempotency');
+
+ // Document malware scanning and quarantine.
+ const cleanDoc=await call('/organisations/'+a+'/documents',{cookie:sme,method:'POST',body:{filename:'accounts.txt',mimeType:'text/plain',contentBase64:Buffer.from('Management accounts').toString('base64')}});
+ assert.equal(cleanDoc.status,201,JSON.stringify(cleanDoc.data));
+ assert.equal(cleanDoc.data.scan_status,'clean');
+ const infectedDoc=await call('/organisations/'+a+'/documents',{cookie:sme,method:'POST',body:{filename:'evil.txt',mimeType:'text/plain',contentBase64:Buffer.from('X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*').toString('base64')}});
+ assert.equal(infectedDoc.status,201);
+ assert.equal(infectedDoc.data.scan_status,'infected');
+ const blockedDownload=await fetch(api+'/organisations/'+a+'/documents/'+infectedDoc.data.id+'/download',{headers:{Cookie:sme}});
+ assert.equal(blockedDownload.status,423,'infected documents cannot be downloaded');
+
+ // Growth Passport publishing, granular sharing and public scope enforcement.
+ const passport=await call('/organisations/'+a+'/passports',{cookie:sme,method:'POST',body:{businessName:'Test SME',sector:'Agri-processing',province:'Gauteng',employees:12,annualRevenueCents:250000000,fundingSoughtCents:50000000}});
+ assert.equal(passport.status,201,JSON.stringify(passport.data));
+ assert.equal((await call('/organisations/'+a+'/passports/'+passport.data.id,{cookie:sme,method:'PATCH',body:{status:'published'}})).status,200);
+ const share=await call('/organisations/'+a+'/passports/'+passport.data.id+'/shares',{cookie:sme,method:'POST',body:{recipientEmail:'investor@example.test',scopes:['profile'],expiresInDays:7}});
+ assert.equal(share.status,201,JSON.stringify(share.data));
+ const publicView=await call('/public/passport/'+share.data.shareToken);
+ assert.equal(publicView.status,200,JSON.stringify(publicView.data));
+ assert.equal(publicView.data.businessName,'Test SME');
+ assert.equal(publicView.data.financials,undefined,'unshared scopes must not leak');
+ assert.equal((await call('/organisations/'+a+'/passports/'+passport.data.id+'/shares/'+share.data.id,{cookie:sme,method:'DELETE'})).status,200);
+ assert.equal((await call('/public/passport/'+share.data.shareToken)).status,404,'revoked shares stop working');
+
+ // Investor analytics and reporting.
+ const analytics=await call('/organisations/'+a+'/investor/analytics',{cookie:admin});
+ assert.equal(analytics.status,200,JSON.stringify(analytics.data));
+ assert.ok(analytics.data.analytics.programmes>=1);
+ const pdf=await fetch(api+'/organisations/'+a+'/investor/reports/pdf',{headers:{Cookie:admin,Origin:origin}});
+ assert.equal(pdf.status,200);
+ assert.match(pdf.headers.get('content-type')||'',/application\/pdf/);
+
+ // Subscriptions, invoicing and privacy administration.
+ const subscribed=await call('/organisations/'+a+'/subscription',{cookie:admin,method:'POST',body:{planCode:'starter'}});
+ assert.equal(subscribed.status,201,JSON.stringify(subscribed.data));
+ assert.ok(subscribed.data.invoice?.id,'subscription issues an invoice');
+ const invoices=await call('/organisations/'+a+'/invoices',{cookie:admin});
+ assert.ok(invoices.data.data.length>=1);
+ const privacy=await call('/privacy/requests',{cookie:sme,method:'POST',body:{requestType:'access',details:'Integration check'}});
+ assert.equal(privacy.status,201,JSON.stringify(privacy.data));
+
+ console.log('Integration checks passed: login, MFA enforcement, tenant isolation, publication, applications, maker-checker, idempotency, document quarantine, passport sharing, investor reporting, billing and privacy');
 }
 try{await main();}catch(err){console.error(err);process.exitCode=1;}finally{await pool.end();}

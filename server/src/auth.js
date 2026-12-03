@@ -18,7 +18,8 @@ async function audit(orgId, actorId, action, metadata = {}) {
 export async function requireUser(request, reply) {
   const raw = request.cookies[cookieName];
   if (!raw) return reply.code(401).send({ error: 'Unauthenticated' });
-  const { rows } = await pool.query(`SELECT u.id,u.email,u.verified_at,u.disabled_at,s.id AS session_id
+  const { rows } = await pool.query(`SELECT u.id,u.email,u.verified_at,u.disabled_at,s.id AS session_id,
+    (u.mfa_secret IS NOT NULL) AS mfa_enrolled
     FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()`, [digest(raw)]);
   const user = rows[0];
@@ -33,6 +34,19 @@ async function resolveTenant(request, reply) {
   if (!rows[0] || rows[0].status!=='active') return reply.code(403).send({ error: 'Access denied' });
   request.tenant = { id: request.params.orgId, role: rows[0].role };
   bindTenant(request.tenant.id);
+  // Mandatory MFA: owners and admins must be enrolled before any tenant
+  // access. Enrolment itself happens through /auth/mfa/* (session-only), and
+  // enrolled users prove possession at login, so an unenrolled privileged
+  // session is the only state that can reach this point.
+  if (['owner','admin'].includes(request.tenant.role) && !request.user.mfa_enrolled) {
+    return reply.code(403).send({
+      error: 'Multi-factor authentication enrolment is required for privileged accounts',
+      code: 'MFA_SETUP_REQUIRED'
+    });
+  }
+}
+export async function requireWorkspaceMember(request, reply) {
+  await resolveTenant(request, reply);
 }
 export async function requireTenant(request,reply){
   await resolveTenant(request,reply);
@@ -121,7 +135,13 @@ export async function authRoutes(app) {
   });
   app.get('/auth/me',{preHandler:requireUser},async request=>{
     const {rows}=await pool.query(`SELECT o.id,o.name,o.status,m.role FROM memberships m JOIN organisations o ON o.id=m.organisation_id WHERE m.user_id=$1 AND m.active=true ORDER BY o.name`,[request.user.id]);
-    return {user:{id:request.user.id,email:request.user.email},memberships:rows};
+    const {rows:adminRows}=await pool.query('SELECT 1 FROM platform_admins WHERE user_id=$1',[request.user.id]);
+    const required=adminRows.length>0||rows.some(m=>['owner','admin'].includes(m.role));
+    return {
+      user:{id:request.user.id,email:request.user.email},
+      memberships:rows,
+      mfa:{ required, enrolled:Boolean(request.user.mfa_enrolled), verified:true, setupRequired:required&&!request.user.mfa_enrolled }
+    };
   });
   app.post('/auth/logout',{preHandler:requireUser},async(request,reply)=>{
     await pool.query('UPDATE sessions SET revoked_at=now() WHERE id=$1',[request.user.session_id]);

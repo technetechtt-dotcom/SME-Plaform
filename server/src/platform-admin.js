@@ -7,6 +7,8 @@ export async function requirePlatformAdmin(request, reply) {
   if(reply.sent)return;
   const {rows}=await pool.query('SELECT 1 FROM platform_admins WHERE user_id=$1',[request.user.id]);
   if(!rows.length)return reply.code(403).send({error:'Platform administrator access required'});
+  // Platform administrators are privileged: MFA enrolment is mandatory.
+  if(!request.user.mfa_enrolled)return reply.code(403).send({error:'Multi-factor authentication enrolment is required for privileged accounts',code:'MFA_SETUP_REQUIRED'});
 }
 export async function platformAdminRoutes(app) {
   app.get('/platform-admin/me',{preHandler:requireUser},async request=>{

@@ -1,69 +1,53 @@
-# SME-Plaform API — foundation (not production certified)
+# EDP Connect API
 
-The authenticated frontend uses these endpoints for basic account, programme, application, task, session, monthly return, signoff, audit and administration workflows. The legacy dashboards still use demonstration state and are **not** production-integrated. This backend is a starting implementation requiring integration, deployment configuration, security reviews, and tests before real personal data can be processed.
+Fastify + PostgreSQL API for the authenticated portal. All routes are mounted under `/api`; browser writes require an `Origin` header matching `WEB_ORIGIN` and `credentials: 'include'`.
 
 ## Local setup
 
-Requires Node.js 22+, PostgreSQL 16+ and an SMTP provider.
+Requires Node.js 22+ and PostgreSQL 16+.
 
-1. Copy `.env.example` to `.env`. Configure DATABASE_URL, WEB_ORIGIN, PUBLIC_APP_URL and SMTP settings. Load environment variables with your preferred process supervisor (Node's `--env-file=.env` is supported).
-2. `cd server && npm install`
-3. `node --env-file=.env src/migrate.js`
+1. Copy `.env.example` to `.env` and configure the database URLs, `WEB_ORIGIN`, `PUBLIC_APP_URL`, `MFA_ENCRYPTION_KEY`, `DOCUMENT_ENCRYPTION_KEY` and SMTP.
+2. `npm install`
+3. `node --env-file=.env src/migrate.js` — applies `migrations/001…012` in order.
 4. `node --env-file=.env src/server.js`
-5. `npm test`
-6. Run the authenticated frontend using the root `.env.example` configuration. Frontend deployment must rewrite `/app/*` paths to `index.html` for deep links.
+5. `npm test` — unit tests; `node integration/api-check.js` and `node integration/rls-check.js` — full-stack checks against a running API + database.
 
-Migrations must be applied in order; do not run against production without a backup and a reviewed change plan.
+Or run everything with Docker: `docker compose up --build` from the repository root (the API image migrates on boot).
 
-## Implemented foundation
+## Security model
 
-- PostgreSQL tables, constraints, indexes and key relationships.
-- Email-and-password authentication with Argon2id hashing, email verification, password reset, revocable opaque HTTP-only cookie sessions, account lockout, session rotation, data export summary and account-deletion request.
-- Organisations, membership roles, invitation issuance, invited-user signup, and a role-protected organisation approval console. Organisation registrations are created pending review.
-- Tenant-scoped programmes, applications, tasks, mentoring sessions, monthly returns and audit records.
-- Transactional signoff decisions with row locking, budget guard and unique ledger linkage. This is an internal **ledger record**, not a bank payment.
-- Basic validation, result pagination, strict CORS and origin checks, security headers and throttling.
+- **Authentication:** Argon2id passwords, email verification/reset tokens, revocable opaque HTTP-only cookie sessions, account lockout, session rotation.
+- **Mandatory MFA:** platform admins and organisation owners/admins must enrol TOTP MFA (RFC 6238). Secrets are AES-256-GCM sealed with `MFA_ENCRYPTION_KEY`; recovery codes are hashed and single-use; enrolment is enforced by `403 MFA_SETUP_REQUIRED` on every tenant/admin route until complete, and enrolled users prove possession at sign-in. See `docs/TENANT_ISOLATION.md` and `docs/RELEASE_OPERATIONS.md` in the repository root.
+- **Tenancy:** membership-checked tenant context on every `/organisations/:orgId/*` route; the server-side tenant id (never the URL parameter) scopes all queries. Tenant transactions switch to the restricted `edp_tenant` role with row-level policies keyed to `edp.tenant_id`; the production-platform modules additionally set `app.organisation_id` for their policies (migrations 004/012).
+- **Database privilege separation:** roles `edp_tenant` (in-transaction tenant access), `sme_runtime` (API runtime login), `sme_readonly` (reporting, column-restricted on users/documents), `sme_platform_operator` (platform admin/privacy). Point `DATABASE_RUNTIME_URL`, `DATABASE_READONLY_URL`, `DATABASE_ADMIN_URL` at logins inheriting these roles in deployed environments; unset values fall back to `DATABASE_URL` locally. Creating the logins — and granting `edp_tenant` membership to the runtime login — is a DBA task at deploy time.
+- **Documents:** uploads (≤10 MB, allowlist with magic-byte checks for PDF/PNG/JPEG) are malware-scanned before AES-256-GCM encrypted storage — EICAR/executable heuristics plus optional ClamAV INSTREAM (`CLAMAV_HOST`, fail-closed with `CLAMAV_REQUIRED=true`). Non-clean files are quarantined: not downloadable (423), not approvable as milestone evidence or in due diligence. Deletes wipe ciphertext.
+- **Privacy (POPIA):** `POST /privacy/requests` (access/export/correction/erasure/objection/restriction); platform-admin queue with due dates; completion generates export metadata or irreversibly anonymises the account, destroys password/MFA credentials and revokes sessions. Every step is audit-logged.
+- **Billing webhooks:** `POST /billing/webhook` requires an HMAC-SHA256 hex signature (`x-billing-signature`, `BILLING_WEBHOOK_SECRET`) over the raw JSON body; events are idempotent on `(provider, external_event_id)`.
 
-## Important limitations
+## Route map (all under `/api`)
 
-- Basic email verification, password reset, invited-user sign-up, and invitation creation UI exist, but live SMTP delivery and browser end-to-end tests are not verified.
-- Organisation approval requires bootstrap of a verified platform administrator, followed by approval through the authenticated platform-admin page. Never auto-activate unknown tenants.
-- Optional TOTP MFA and encrypted small-file storage are implemented. Payment gateway, invoices, background workers, billing and subscription plans remain outstanding. The super-admin console currently covers organisation approval/suspension only.
-- Many domains requested in the full backlog (learning, evaluations, detailed reporting, compliance, AI, analytics) do not yet have production API coverage.
-- Basic maker-checker restrictions now reject self-approval. Still required: verified milestone evidence, multiple approval levels, anti-fraud controls, full accounting and bank reconciliation.
-- Email delivery must be configured; registration can create a pending account even if mail delivery fails.
-- Row-level tenancy is enforced by query filters here; add database-enforced RLS and security tests before production use.
-- Establish retention/data subject workflows and legal review for POPIA, not only the current account disable and basic export endpoints.
-- The registration route creates a pending organisation. Activate only after a trusted administrator verifies the organisation.
-
-## API paths
-
-All endpoints under `/api`. Login: `POST /auth/login`; current user: `GET /auth/me`; logout: `POST /auth/logout`; refresh: `POST /auth/refresh`; register: `POST /auth/register-organisation`; verification/reset: `POST /auth/consume-token`; reset request: `POST /auth/forgot-password`. Tenant resources begin with `/organisations/:orgId/`.
-
-All browser state-changing requests require `Origin` matching `WEB_ORIGIN`. Browser requests must use `credentials: 'include'`. An API client without an Origin header cannot call writes by default.
-
-## Deployment/security checklist
-
-- Configure HTTPS termination, proxy trust and secure session cookies, least-privilege database credentials, independent database backups, secret rotation and SMTP credentials.
-- CI includes PostgreSQL migration/startup checks and API integration scenarios. Still add concurrent approval tests, complete permission-matrix tests, rollback plans and an audited seed process.
-- Configure alerting, request tracing, incident response, privacy policies and retention policies.
-- Use managed migrations and security assessment before any customer deployment.
+- Auth: `/auth/login|logout|refresh|me|register-organisation|register-invited|consume-token|forgot-password|resend-verification|export|request-deletion`
+- MFA: `/auth/mfa/status|setup|enable`
+- Tenant: `/organisations/:orgId/programmes|applications|enrolments|milestones|tasks|sessions|returns|signoffs|audit|users|overview|invitations`
+- Documents: `POST/GET /organisations/:orgId/documents`, `GET …/documents/:id/download`, `POST …/documents/:id/release`, `DELETE …/documents/:id`
+- Evidence & growth: `/organisations/:orgId/growth-passport|growth-observations|interventions|milestone-evidence|impact-report`
+- Investor: `/organisations/:orgId/investment-profiles|investment-interests|institutional-summary`, due-diligence `…/investor/analytics|reports/pdf|xlsx|workspaces`, Growth Passports `…/passports` + shares, public `GET /public/passport/:shareToken`
+- Commercial: `GET /subscription-plans`, `GET/POST/PATCH /organisations/:orgId/subscription`, invoices (+ `/:id.pdf`, `/:id/record-payment`), `POST /billing/webhook`, branding `GET/PATCH`, support tickets/messages, onboarding tasks
+- Platform admin: organisations approval, `GET/PATCH /platform-admin/privacy-requests` (+ `/complete`), `GET /platform-admin/commercial` (MRR, plan mix, queues)
+- Ops: `GET /health`, `GET /ready` (database + migration status)
 
 ## Establish a platform administrator
 
 There is intentionally **no public self-service super-admin registration**.
 
-1. Configure PostgreSQL, SMTP and `PUBLIC_APP_URL`, then run all migrations.
-2. Register a real account and verify its email. The first organisation may remain pending.
-3. In an authorised server terminal, run `PLATFORM_ADMIN_EMAIL=admin@example.com node --env-file=.env src/bootstrap-admin.js` (replace the example with the verified account address).
-4. Sign in through the authenticated frontend. Use **Platform administration** to review and activate pending organisations. The API checks the administrator table and logs status decisions.
+1. Run migrations, register a real account and verify its email.
+2. In an authorised server terminal: `PLATFORM_ADMIN_EMAIL=admin@example.com node --env-file=.env src/bootstrap-admin.js`
+3. Sign in; the account must complete MFA enrolment before the **Platform administration** console unlocks.
 
 Protect server terminal/database access: anyone able to run the bootstrap script with a writable database could grant platform-admin privileges.
 
-## Remaining release blockers
+## Known limitations
 
-The complete legacy dashboard suite is not API-backed; a production deployment with real email service, storage, multi-device responsiveness, network boundary checks, backups and security testing has not been validated. Do not process real payments or confidential customer data yet.
-
-## Security configuration
-
-Configure independent randomly generated 32-byte hex secrets for DOCUMENT_ENCRYPTION_KEY and MFA_ENCRYPTION_KEY. Never use CI test keys or commit deployment keys. Back up keys separately in an access-controlled secret manager; losing them makes encrypted data unreadable. Private documents are limited to 512 KiB and served as attachments. Signature checks do not replace malware scanning. Do not allow untrusted uploads in a confidential production pilot until scanning and quarantine are operational. Optional MFA supports manual TOTP enrollment and one-time recovery codes. Production privileged-role enforcement remains outstanding.
+- A real payment gateway, production SMTP delivery and a production ClamAV deployment are external integrations; the webhook/scan contracts are implemented and tested, the providers are environment configuration.
+- Sign-off ledger entries are internal approvals, not bank payments; multi-level approval and bank reconciliation remain future work.
+- Legacy demo dashboards are not API-backed and must stay behind `VITE_DEMO_MODE`.
