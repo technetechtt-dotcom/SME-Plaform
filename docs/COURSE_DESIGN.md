@@ -1,0 +1,3 @@
+# Course design
+
+Adds independent tenant-owned reusable course templates imported as immutable snapshots into draft programme modules; drag/drop and accessible move controls for wholly draft curricula; sequential submission and assessment gating; 2–30 question server-graded assessments, configurable pass marks, five attempts; optional graduation requirements for completed plans and passed assessments. Existing single-question formative quizzes remain separate. Sequential rules enforce submission/assessment order, not content visibility. Validate migration, concurrent reorder, publish races and graduation rules before release.
