@@ -148,10 +148,10 @@ export async function tenantRoutes(app) {
   app.patch('/organisations/:orgId/tasks/:id',{preHandler:requireTenant},async(request,reply)=>{
     const data=z.object({status:z.enum(['assigned','submitted','returned','completed'])}).parse(request.body);
     const staff=['owner','admin','mentor'].includes(request.tenant.role);
-    const allowed=staff?['assigned','returned','completed']:['submitted'];
+    const allowed=staff?['assigned','returned','completed']:request.tenant.role==='beneficiary'?['submitted']:[];
     if(!allowed.includes(data.status))return reply.code(403).send({error:'Status transition forbidden'});
     const {rows}=await pool.query(`UPDATE tasks SET status=$3 WHERE id=$1 AND organisation_id=$2
-      AND ($4::boolean OR assignee_id=$5) RETURNING *`,[uuid.parse(request.params.id),request.tenant.id,data.status,staff,request.user.id]);
+      AND ($4::boolean OR assignee_id=$5) AND (($3='submitted' AND status IN ('assigned','returned')) OR ($3 IN ('returned','completed') AND status='submitted') OR ($3='assigned' AND status='returned')) RETURNING *`,[uuid.parse(request.params.id),request.tenant.id,data.status,staff,request.user.id]);
     if(!rows[0])return reply.code(404).send({error:'Task not found'});
     return rows[0];
   });

@@ -43,7 +43,7 @@ export function ApiPortal() {
   const [isPlatformAdmin,setIsPlatformAdmin]=useState(false);
   const [showPlatformAdmin,setShowPlatformAdmin]=useState(false);
   const navigate=(next:View)=>{
-    setView(next);setRouteMissing(false);setShowPlatformAdmin(false);
+    setItems([]);setError('');setNotice('');setView(next);setRouteMissing(false);setShowPlatformAdmin(false);
     window.history.pushState(null,'','/app/'+next);
   };
   const [items,setItems]=useState<Array<Programme | Task | Application | MemberItem>>([]);
@@ -57,10 +57,15 @@ export function ApiPortal() {
   const [slug,setSlug]=useState('');
   const [token,setToken]=useState('');
   const [programmeName,setProgrammeName]=useState('');
+  const [description,setDescription]=useState('');
+  const [budget,setBudget]=useState('0');
   const [refresh,setRefresh]=useState(0);
   const memberships = members ?? [];
   const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
+  const staff=admin||active?.role==='mentor';
+  const allowedViews:View[]= ['programmes','tasks','sessions','returns','account',...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['signoffs' as View]:[]),...(admin?['members' as View,'audit' as View]:[])];
+  const forbidden=!!tenant&&!allowedViews.includes(view);
   const readUser=useCallback(async()=>{
     try {
       const result=await request<{user:User;memberships:Member[]}>('/auth/me');
@@ -84,7 +89,8 @@ export function ApiPortal() {
     void readUser();
   },[readUser]);
   useEffect(()=>{
-    if(!tenant||!user){setItems([]);return;}
+    setItems([]);
+    if(!tenant||!user||forbidden){return;}
     let cancelled=false;
     const run=async()=>{
       setBusy(true);setError('');
@@ -98,7 +104,7 @@ export function ApiPortal() {
     };
     void run();
     return()=>{cancelled=true;};
-  },[tenant,user,view,refresh,active?.role]);
+  },[tenant,user,view,refresh,active?.role,forbidden]);
   const submitAuth=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');setNotice('');
     try {
@@ -133,8 +139,8 @@ export function ApiPortal() {
   const createProgramme=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');
     try{
-      await request(`/organisations/${tenant}/programmes`,{method:'POST',body:JSON.stringify({name:programmeName})});
-      setProgrammeName('');setRefresh(x=>x+1);setNotice('Programme created in draft status.');
+      await request(`/organisations/${tenant}/programmes`,{method:'POST',body:JSON.stringify({name:programmeName,description,budgetCents:Math.round(Number(budget)*100)})});
+      setProgrammeName('');setDescription('');setBudget('0');setRefresh(x=>x+1);setNotice('Programme created in draft status.');
     }catch(e){setError((e as Error).message);}
     finally{setBusy(false);}
   };
@@ -176,7 +182,7 @@ export function ApiPortal() {
   if(!user){
     return <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white p-7 rounded-xl shadow border space-y-4">
-        <h1 className="text-2xl font-semibold">SME-Plaform</h1>
+        <h1 className="text-2xl font-semibold">EDP Connect</h1>
         <p className="text-sm text-gray-600">Secure account portal · {mode==='login'?'Sign in':mode==='register'?'Register your organisation':mode==='forgot'?'Recover account':mode==='resend'?'Resend verification':mode==='verify'?'Verify email':mode==='invite'?'Accept invitation':'Reset password'}</p>
         {error&&<Warning message={error}/>}
         {notice&&<p role="status" className="p-3 rounded-md bg-green-50 text-green-800 text-sm">{notice}</p>}
@@ -209,7 +215,7 @@ export function ApiPortal() {
   }
   return <div className="min-h-screen bg-gray-50">
     <header className="bg-white border-b p-4 flex items-center justify-between gap-3 flex-wrap">
-      <div><h1 className="font-semibold text-lg">SME-Plaform</h1><p className="text-xs text-gray-600">{user.email}</p></div>
+      <div><h1 className="font-semibold text-lg">EDP Connect</h1><p className="text-xs text-gray-600">{user.email}</p></div>
       <div className="flex items-center gap-2">
         <button onClick={()=>setRefresh(x=>x+1)} className="rounded border p-2" aria-label="Refresh records"><RefreshCwIcon size={18}/></button>
         <button onClick={()=>void logout()} className="rounded border p-2 flex gap-2 items-center"><LogOutIcon size={18}/>Sign out</button>
@@ -220,28 +226,29 @@ export function ApiPortal() {
       {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-800">{notice}</p>}
       <section className="bg-white rounded-lg border p-4">
         <label className="block text-sm font-medium">Organisation
-          <select value={tenant} onChange={e=>{setTenant(e.target.value);navigate('programmes');}} className="mt-2 w-full rounded-md border p-2">
+          <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);navigate('programmes');}} className="mt-2 w-full rounded-md border p-2">
             {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
             {!memberships.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
           </select>
         </label>
-        {!tenant&&<p className="mt-3 text-sm text-amber-800">Your organisation is awaiting activation. Contact the platform administrator.</p>}
+        {!tenant&&<p className="mt-3 text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
       </section>
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
       {showPlatformAdmin&&isPlatformAdmin&&<PlatformAdminPanel/>}
       {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate('programmes')}>Go to programmes</button></section>}
-      {tenant&&!showPlatformAdmin&&!routeMissing&&<><nav aria-label="Portal pages" className="flex gap-2 flex-wrap items-center">
-        {(['programmes','tasks','applications','sessions','returns',...(['owner','admin','mentor'].includes(active?.role||'')?['signoffs']:[]),...(admin?['members','audit']:[]),'account'] as View[]).map(item=><button key={item} aria-current={view===item?'page':undefined} onClick={()=>navigate(item)}
+      {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate('programmes')}>Back to programmes</button></section>}
+      {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<><nav aria-label="Portal pages" className="flex gap-2 flex-wrap items-center">
+        {(tenant?allowedViews:['account' as View]).map(item=><button key={item} aria-current={view===item?'page':undefined} onClick={()=>navigate(item)}
           className={`rounded px-3 py-2 text-sm capitalize ${view===item?'bg-gray-900 text-white':'bg-white border text-gray-700'}`}>{item}</button>)}
       </nav>
       <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
         {view==='sessions'||view==='returns'||view==='signoffs'||view==='audit'
-          ? <OperationalPages tenant={tenant} role={active?.role||'viewer'} view={view} currentUserId={user.id}/>
+          ? <OperationalPages key={`${tenant}:${view}:${refresh}`} tenant={tenant} role={active?.role||'viewer'} view={view} currentUserId={user.id}/>
           : <>
         <h2 className="text-xl font-semibold capitalize">{view}</h2>
         {view==='programmes'&&admin&&<form onSubmit={createProgramme} className="flex flex-wrap gap-2">
           <input aria-label="New programme name" value={programmeName} onChange={e=>setProgrammeName(e.target.value)} minLength={2} required placeholder="New programme name" className="border rounded p-2 flex-1 min-w-44"/>
-          <button disabled={busy} className="rounded bg-gray-900 text-white px-4">Create draft</button>
+          <input aria-label="Programme description" value={description} onChange={e=>setDescription(e.target.value)} placeholder="Description" className="border rounded p-2 w-full"/><label className="text-sm">Budget (ZAR)<input type="number" min="0" max="10000000000" step="0.01" required value={budget} onChange={e=>setBudget(e.target.value)} className="border rounded p-2 block"/></label><button disabled={busy} className="rounded bg-gray-900 text-white px-4">Create draft</button>
         </form>}
         {view==='applications'&&active?.role==='beneficiary'&&<ApplyToProgramme tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>}
         {view==='members'&&admin&&<InviteMember tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>} 
@@ -263,13 +270,14 @@ export function ApiPortal() {
               </div>}
               {view==='tasks'&&'status' in item&&<div className="flex flex-wrap gap-2">
                 {active?.role==='beneficiary'&&['assigned','returned'].includes(item.status)&&<button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateTaskStatus(item.id,'submitted')}>Submit task</button>}
-                {admin&&item.status==='submitted'&&<><button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateTaskStatus(item.id,'completed')}>Approve task</button>
+                {staff&&item.status==='submitted'&&<><button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateTaskStatus(item.id,'completed')}>Approve task</button>
                 <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateTaskStatus(item.id,'returned')}>Return task</button></>}
               </div>}
-              {view==='applications'&&admin&&'status' in item&&item.status==='submitted'&&<div className="flex gap-2">
+              {view==='applications'&&admin&&'status' in item&&['submitted','review'].includes(item.status)&&<div className="flex gap-2">{item.status==='submitted'&&<button className="rounded border px-3 py-2" onClick={()=>void updateApplication(item.id,'review')}>Review</button>}
                 <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateApplication(item.id,'approved')}>Approve</button>
                 <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateApplication(item.id,'rejected')}>Reject</button>
               </div>}
+              {view==='applications'&&admin&&'status' in item&&item.status==='approved'&&<button className="rounded border px-3 py-2" onClick={()=>void updateApplication(item.id,'enrolled')}>Enrol</button>}
               {view==='programmes'&&admin&&'status' in item&&item.status==='draft'&&<button className="border rounded px-3 py-2 text-sm" onClick={()=>void updateProgramme(item.id,'published')}>Publish</button>}
               {view==='programmes'&&admin&&'status' in item&&item.status==='published'&&<button className="border rounded px-3 py-2 text-sm" onClick={()=>void updateProgramme(item.id,'archived')}>Archive</button>}
             </li>)}
