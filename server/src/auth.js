@@ -100,8 +100,10 @@ export async function authRoutes(app) {
     return {ok:true};
   });
   app.post('/auth/refresh',{preHandler:requireUser},async(request,reply)=>{
-    await pool.query('UPDATE sessions SET revoked_at=now() WHERE id=$1',[request.user.session_id]);
-    await issueSession(reply,request.user.id);
+    const raw=token();
+    const rotated=await transaction(async client=>{const result=await client.query('UPDATE sessions SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL AND expires_at>now() RETURNING id',[request.user.session_id]);if(!result.rowCount)return false;await client.query('INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,$3)',[request.user.id,digest(raw),new Date(Date.now()+sessionDays*86400000)]);return true;});
+    if(!rotated)return reply.code(401).send({error:'Session expired'});
+    reply.setCookie(cookieName,raw,cookieOptions());
     return {ok:true};
   });
   app.post('/auth/resend-verification',async(request)=>{

@@ -129,12 +129,22 @@ export async function tenantRoutes(app) {
   app.patch('/organisations/:orgId/programmes/:id',{preHandler:requireAdmin},async(request,reply)=>{
     const id=uuid.parse(request.params.id);
     const data=z.object({name:nonempty.optional(),description:z.string().max(10000).optional(),
-      status:z.enum(['draft','published','archived']).optional()}).parse(request.body);
-    const {rows}=await pool.query(`UPDATE programmes SET name=COALESCE($3,name),description=COALESCE($4,description),
-      status=COALESCE($5,status) WHERE id=$1 AND organisation_id=$2 RETURNING *`,
-      [id,request.tenant.id,data.name??null,data.description??null,data.status??null]);
-    if(!rows[0])return reply.code(404).send({error:'Programme not found'});
-    return rows[0];
+      status:z.enum(['draft','published','archived']).optional(),budgetCents:z.number().int().min(0).max(1000000000000).optional(),budgetReason:z.string().max(1000).optional()}).parse(request.body);
+    const result=await transaction(async client=>{
+      const {rows:[old]}=await client.query('SELECT * FROM programmes WHERE id=$1 AND organisation_id=$2 FOR UPDATE',[id,request.tenant.id]);
+      if(!old)return {code:404,error:'Programme not found'};
+      const transitions={draft:['published','archived'],published:['archived'],archived:[]};
+      if(data.status&&data.status!==old.status&&!transitions[old.status].includes(data.status))return {code:409,error:'Invalid programme transition'};
+      if(data.budgetCents!==undefined){
+        if(!data.budgetReason?.trim())return {code:400,error:'Budget amendment reason required'};
+        const {rows:[total]}=await client.query('SELECT COALESCE(sum(l.amount_cents),0) AS amount FROM ledger_entries l JOIN milestone_signoffs s ON s.id=l.signoff_id WHERE l.organisation_id=$1 AND s.programme_id=$2',[request.tenant.id,id]);
+        if(BigInt(total.amount)>BigInt(data.budgetCents))return {code:409,error:'Budget cannot fall below approved allocations'};
+      }
+      const {rows:[updated]}=await client.query('UPDATE programmes SET name=COALESCE($3,name),description=COALESCE($4,description),status=COALESCE($5,status),budget_cents=COALESCE($6,budget_cents) WHERE id=$1 AND organisation_id=$2 RETURNING *',[id,request.tenant.id,data.name??null,data.description??null,data.status??null,data.budgetCents??null]);
+      await audit(client,request,'programme.updated','programme',id,{before:{status:old.status,budgetCents:old.budget_cents},after:{status:updated.status,budgetCents:updated.budget_cents},reason:data.budgetReason??null});
+      return updated;
+    });
+    if(result.error)return reply.code(result.code).send({error:result.error});return result;
   });
   app.get('/organisations/:orgId/applications',{preHandler:requireAdmin},async request=>{
     const q=paging(request);

@@ -108,6 +108,7 @@ export function ApiPortal() {
     void run();
     return()=>{cancelled=true;};
   },[tenant,user,view,refresh,active?.role,forbidden]);
+  useEffect(()=>{if(!user)return;const timer=window.setInterval(()=>{if(document.visibilityState==='visible')void request('/auth/refresh',{method:'POST'}).catch(()=>void readUser());},30*60*1000);return()=>window.clearInterval(timer);},[user,readUser]);
   const submitAuth=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');setNotice('');
     try {
@@ -266,7 +267,7 @@ export function ApiPortal() {
           <ul className="divide-y">
             {items.map(item=><li key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0 flex-1"><p className="font-medium break-words">{'name' in item?item.name:'title' in item?item.title:'business_name' in item?item.business_name:'email' in item?item.email:'Record'}</p>
-                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?item.role:''}</p>
+                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?item.role:''}</p>{'budget_cents' in item&&<><p className="text-sm">{item.description}</p>{admin&&<p className="text-sm">Budget: {new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(item.budget_cents)/100)}</p>}</>}
               </div>
               {view==='members'&&active?.role==='owner'&&'email' in item&&item.role!=='owner'&&<div className="flex gap-2 flex-wrap">
                 <label className="text-xs">Role<select aria-label={`Role for ${item.email}`} value={item.role} onChange={e=>void updateMember(item.id,{role:e.target.value})} className="block border rounded p-2">
@@ -284,6 +285,7 @@ export function ApiPortal() {
                 <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateApplication(item.id,'rejected')}>Reject</button>
               </div>}
               {view==='applications'&&admin&&'status' in item&&item.status==='approved'&&<button className="rounded border px-3 py-2" onClick={()=>void updateApplication(item.id,'enrolled')}>Enrol</button>}
+              {view==='programmes'&&admin&&'budget_cents' in item&&<button className="border rounded px-3 py-2" onClick={async()=>{const amount=window.prompt('New budget (ZAR)',String(Number(item.budget_cents)/100));if(amount===null)return;const reason=window.prompt('Reason for budget amendment');if(!reason)return;const budgetCents=Math.round(Number(amount)*100);if(!Number.isSafeInteger(budgetCents)||budgetCents<0){setError('Invalid budget');return;}try{await request(`/organisations/${tenant}/programmes/${item.id}`,{method:'PATCH',body:JSON.stringify({budgetCents,budgetReason:reason})});setRefresh(x=>x+1);}catch(e){setError((e as Error).message);}}}>Amend budget</button>}
               {view==='programmes'&&admin&&'budget_cents' in item&&<button className="rounded border px-3 py-2" onClick={async()=>{const name=window.prompt('Programme name',item.name);if(!name)return;const description=window.prompt('Description',item.description);if(description===null)return;try{await request(`/organisations/${tenant}/programmes/${item.id}`,{method:'PATCH',body:JSON.stringify({name,description})});setRefresh(x=>x+1);}catch(e){setError((e as Error).message);}}}>Edit</button>}
               {view==='programmes'&&admin&&'status' in item&&item.status==='draft'&&<button className="border rounded px-3 py-2 text-sm" onClick={()=>void updateProgramme(item.id,'published')}>Publish</button>}
               {view==='programmes'&&admin&&'status' in item&&item.status==='published'&&<button className="border rounded px-3 py-2 text-sm" onClick={()=>void updateProgramme(item.id,'archived')}>Archive</button>}
