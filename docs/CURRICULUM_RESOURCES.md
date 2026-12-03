@@ -1,0 +1,3 @@
+# Curriculum resources
+
+Five starter sector templates create draft modules. Administrators attach HTTPS external learning resources and one four-option formative question per draft module. Beneficiaries take one server-graded attempt; answers are not sent in the module listing. Media is linked, not hosted. Quizzes are formative, not mandatory graduation requirements. Migration 019 and end-to-end permissions and scoring tests are required before rollout.

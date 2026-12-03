@@ -13,6 +13,7 @@ import { tenantRoutes } from './tenant.js';
 import { platformAdminRoutes } from './platform-admin.js';
 import { privacyRoutes } from './privacy.js';
 import { investorRoutes } from './investor.js';
+import { curriculumRoutes } from './curriculum.js';
 import { learningRoutes } from './learning.js';
 import { graduationRoutes } from './graduation.js';
 import { ecosystemRoutes } from './ecosystem.js';
@@ -57,5 +58,6 @@ await app.register(developmentRoutes,{prefix:'/api'});
 await app.register(ecosystemRoutes,{prefix:'/api'});
 await app.register(graduationRoutes,{prefix:'/api'});
 await app.register(learningRoutes,{prefix:'/api'});
+await app.register(curriculumRoutes,{prefix:'/api'});
 try {await app.listen({host:'0.0.0.0',port:Number(process.env.PORT||4000)});}
 catch(error){app.log.error(error);process.exit(1);}
