@@ -1,0 +1,3 @@
+# Regional intelligence
+
+Migration 024 adds administrator-assigned province records, tenant-specific aggregate participant and enrolment counts with suppression below five distinct participants, and a schematic provincial view. Risk flags compare the latest two reviewed observations. They are not validated predictive models, credit scores or automated decisions. No precise location or national economic data is inferred. Verify migration, same-tenant role scope and aggregation in staging.
