@@ -1,0 +1,3 @@
+# Enterprise operations
+
+Migration 021 adds ESD cases linked to enrolments, qualification decisions, intervention/evaluation/contract/performance/evidence records with independent review, and beneficiary-owned customers, stock and commercial transaction records. Inventory receipts and sales update stock atomically. Quotes/invoices have draft/issue/manual payment states and text exports. ESD records do not execute contracts or payments; B-BBEE evidence is not certification. Tax invoices, multi-line commercial documents, accounting integration, supplier award workflow and verified delivery remain follow-on work. Test cross-tenant and same-tenant owner boundaries, clean document permissions, concurrent stock sale, audit and review transitions before rollout.
