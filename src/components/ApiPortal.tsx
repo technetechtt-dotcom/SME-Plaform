@@ -10,7 +10,7 @@ import { OperationalPages } from './OperationalPages';
 type Member = { id: string; name: string; status: string; role: string };
 type User = { id: string; email: string };
 type Programme = { id: string; name: string; description: string; status: string; budget_cents: string };
-type Task = { id: string; title: string; status: string; due_at: string | null };
+type Task = { id: string; title: string; status: string; due_at: string | null; evidence_note:string; review_note:string };
 type Application = { id: string; business_name: string; status: string };
 type MemberItem = {id:string;email:string;role:string;active:boolean};
 type View = 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit';
@@ -59,6 +59,7 @@ export function ApiPortal() {
   const [name,setName]=useState('');
   const [slug,setSlug]=useState('');
   const [token,setToken]=useState('');
+  const [pendingInvite,setPendingInvite]=useState(false);
   const [programmeName,setProgrammeName]=useState('');
   const [description,setDescription]=useState('');
   const [budget,setBudget]=useState('0');
@@ -88,7 +89,7 @@ export function ApiPortal() {
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     const action=params.get('action'), t=params.get('token');
-    if(t){setToken(t);if(action==='verify')setMode('verify');if(action==='reset')setMode('reset');if(action==='invite')setMode('invite');}
+    if(t){setToken(t);if(action==='verify')setMode('verify');if(action==='reset')setMode('reset');if(action==='invite'){setMode('invite');setPendingInvite(true);}}
     void readUser();
   },[readUser]);
   useEffect(()=>{
@@ -157,7 +158,10 @@ export function ApiPortal() {
   const updateTaskStatus=async(id:string,status:'submitted'|'returned'|'completed')=>{
     setError('');
     try{
-      await request(`/organisations/${tenant}/tasks/${id}`,{method:'PATCH',body:JSON.stringify({status,note:window.prompt(status==='submitted'?'Submission evidence or notes':'Review feedback')??undefined})});
+      const note=window.prompt(status==='submitted'?'Submission evidence or notes':'Review feedback');
+      if(note===null)return;
+      if(!note.trim()&&status!=='completed'){setError('Evidence or return reason is required');return;}
+      await request(`/organisations/${tenant}/tasks/${id}`,{method:'PATCH',body:JSON.stringify({status,note})});
       setRefresh(x=>x+1);
     }catch(e){setError((e as Error).message);}
   };
@@ -238,7 +242,7 @@ export function ApiPortal() {
         {!tenant&&<p className="mt-3 text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
       </section>
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
-      {token&&new URLSearchParams(window.location.search).get('action')==='invite'&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
+      {token&&pendingInvite&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setPendingInvite(false);setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
       {showPlatformAdmin&&isPlatformAdmin&&<PlatformAdminPanel/>}
       {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate('programmes')}>Go to programmes</button></section>}
       {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate('programmes')}>Back to programmes</button></section>}
@@ -267,7 +271,7 @@ export function ApiPortal() {
           <ul className="divide-y">
             {items.map(item=><li key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0 flex-1"><p className="font-medium break-words">{'name' in item?item.name:'title' in item?item.title:'business_name' in item?item.business_name:'email' in item?item.email:'Record'}</p>
-                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?item.role:''}</p>{'budget_cents' in item&&<><p className="text-sm">{item.description}</p>{admin&&<p className="text-sm">Budget: {new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(item.budget_cents)/100)}</p>}</>}
+                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?item.role:''}</p>{'evidence_note' in item&&<div className="text-sm break-words">{item.evidence_note&&<p>Evidence: {item.evidence_note}</p>}{item.review_note&&<p>Review: {item.review_note}</p>}</div>}{'budget_cents' in item&&<><p className="text-sm">{item.description}</p>{admin&&<p className="text-sm">Budget: {new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(item.budget_cents)/100)}</p>}</>}
               </div>
               {view==='members'&&active?.role==='owner'&&'email' in item&&item.role!=='owner'&&<div className="flex gap-2 flex-wrap">
                 <label className="text-xs">Role<select aria-label={`Role for ${item.email}`} value={item.role} onChange={e=>void updateMember(item.id,{role:e.target.value})} className="block border rounded p-2">

@@ -151,10 +151,17 @@ export async function authRoutes(app) {
     const {rows:memberships}=await pool.query('SELECT organisation_id,role,active FROM memberships WHERE user_id=$1',[request.user.id]);
     return {user:{email:request.user.email},memberships};
   });
-  app.post('/auth/request-deletion',{preHandler:requireUser},async request=>{
-    await pool.query('UPDATE users SET disabled_at=now() WHERE id=$1',[request.user.id]);
-    await pool.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1',[request.user.id]);
-    await audit(null,request.user.id,'auth.deletion_requested');
+  app.post('/auth/request-deletion',{preHandler:requireUser},async(request,reply)=>{
+    const result=await transaction(async client=>{
+      await client.query('SELECT id FROM organisations WHERE id IN (SELECT organisation_id FROM memberships WHERE user_id=$1 AND role=\'owner\' AND active) ORDER BY id FOR UPDATE',[request.user.id]);
+      const {rows}=await client.query("SELECT 1 FROM memberships m WHERE m.user_id=$1 AND m.role='owner' AND m.active AND NOT EXISTS(SELECT 1 FROM memberships x JOIN users u ON u.id=x.user_id WHERE x.organisation_id=m.organisation_id AND x.user_id<>m.user_id AND x.role='owner' AND x.active AND u.disabled_at IS NULL)",[request.user.id]);
+      if(rows.length)return false;
+      await client.query('UPDATE users SET disabled_at=now() WHERE id=$1',[request.user.id]);
+      await client.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1',[request.user.id]);
+      await client.query("INSERT INTO audit_events(actor_id,action) VALUES($1,'auth.deletion_requested')",[request.user.id]);return true;
+    });
+    if(!result)return reply.code(409).send({error:'Transfer organisation ownership before requesting deletion'});
+    reply.clearCookie(cookieName,{path:'/'});
     return {message:'Account disabled pending retention review and deletion processing'};
   });
 }

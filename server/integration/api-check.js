@@ -31,9 +31,9 @@ async function main(){
  const adminEmail='admin-'+suffix+'@example.test';
  await member(a,adminEmail,'admin');
  const mentorEmail='mentor-'+suffix+'@example.test';
- await member(a,mentorEmail,'mentor');
+ const mentorId=await member(a,mentorEmail,'mentor');
  const smeEmail='sme-'+suffix+'@example.test';
- await member(a,smeEmail,'beneficiary');
+ const smeId=await member(a,smeEmail,'beneficiary');
  const login=async email=>{
   const r=await call('/auth/login',{method:'POST',body:{email,password:pwd}});
   assert.equal(r.status,200,JSON.stringify(r.data));
@@ -56,6 +56,21 @@ async function main(){
  assert.equal((await call('/organisations/'+a+'/enrolments',{cookie:sme})).data.data.length,1);
  assert.equal((await call('/organisations/'+a+'/enrolments',{cookie:mentor})).data.data.length,0);
  assert.equal((await call('/organisations/'+b+'/enrolments',{cookie:admin})).status,403);
+ const root='/organisations/'+a;
+ const enrol=(await call(root+'/enrolments',{cookie:admin})).data.data[0];
+ assert.equal((await call(root+'/tasks',{cookie:mentor,method:'POST',body:{assigneeId:smeId,title:'Denied task'}})).status,403);
+ assert.equal((await call(root+'/enrolments/'+enrol.id,{cookie:admin,method:'PATCH',body:{mentorId}})).status,200);
+ const task=await call(root+'/tasks',{cookie:mentor,method:'POST',body:{assigneeId:smeId,title:'Verified task'}});
+ assert.equal(task.status,201,JSON.stringify(task.data));
+ assert.equal((await call(root+'/overview',{cookie:mentor})).data.metrics.open_tasks,'1');
+ const taskPath=root+'/tasks/'+task.data.id;
+ assert.equal((await call(taskPath,{cookie:sme,method:'PATCH',body:{status:'submitted'}})).status,400);
+ assert.equal((await call(taskPath,{cookie:sme,method:'PATCH',body:{status:'submitted',note:'Evidence provided'}})).status,200);
+ assert.equal((await call(taskPath,{cookie:mentor,method:'PATCH',body:{status:'returned'}})).status,400);
+ assert.equal((await call(taskPath,{cookie:mentor,method:'PATCH',body:{status:'completed',note:'Reviewed'}})).status,200);
+ const session=await call(root+'/sessions',{cookie:mentor,method:'POST',body:{mentorId,beneficiaryId:smeId,startsAt:new Date().toISOString()}});
+ assert.equal(session.status,201,JSON.stringify(session.data));
+ assert.equal((await call(root+'/sessions/'+session.data.id,{cookie:mentor,method:'PATCH',body:{status:'completed'}})).status,200);
  const signoff=await call('/organisations/'+a+'/signoffs',{cookie:mentor,method:'POST',body:{programmeId:id,amountCents:5000}});
  assert.equal(signoff.status,201,JSON.stringify(signoff.data));
  const url='/organisations/'+a+'/signoffs/'+signoff.data.id+'/decision';
