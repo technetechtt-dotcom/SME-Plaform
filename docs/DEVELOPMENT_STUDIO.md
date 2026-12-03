@@ -1,0 +1,3 @@
+# Business development studio
+
+Migration 014 adds four version-checked workbooks per enrolment: nine-field canvas, self-reported diagnostics, monthly cash-flow scenario and growth plan. Beneficiaries edit their own records; assigned mentors and tenant administrators read them. No AI, external data or official funding scores are represented. Financial inputs are integer ZAR cents. Test stale revisions, role boundaries, cross-tenant access and financial arithmetic in staging. Reload discards unsaved changes. Full financial statements, multi-month projections, formal assessment and mentor approval remain separate follow-on work.
