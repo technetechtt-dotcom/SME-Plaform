@@ -69,9 +69,14 @@ export function OperationalPages({tenant,role,view,currentUserId}:Props){
  };
  const decide=async(id:string,decision:'approved'|'rejected')=>{
   if(!window.confirm(`Confirm ${decision} decision?`))return;
+  let duplicateReviewNote:string|undefined;
+  if(decision==='approved'){
+   if(!window.confirm('I declare no known conflict of interest in this approval.'))return;
+   const note=window.prompt('Duplicate document review explanation (required only if matching evidence was previously funded). Leave blank otherwise.');if(note===null)return;duplicateReviewNote=note.trim()||undefined;
+  }
   setBusy(true);setError('');setNotice('');
   try{
-   await api(`/organisations/${tenant}/signoffs/${id}/decision`,{method:'POST',body:JSON.stringify({decision})});
+   await api(`/organisations/${tenant}/signoffs/${id}/decision`,{method:'POST',body:JSON.stringify({decision,...(decision==='approved'?{conflictDeclaration:'no_known_conflict',duplicateReviewNote}:{})})});
    setNotice('Decision recorded.');setRefresh(n=>n+1);
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  };

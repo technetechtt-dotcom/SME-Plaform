@@ -81,12 +81,12 @@ async function main(){
  const signoff=await call('/organisations/'+a+'/signoffs',{cookie:mentor,method:'POST',body:{programmeId:id,evidenceId,amountCents:5000,conflictDeclaration:'no_known_conflict'}});
  assert.equal(signoff.status,201,JSON.stringify(signoff.data));
  const url='/organisations/'+a+'/signoffs/'+signoff.data.id+'/decision';
- assert.equal((await call(url,{cookie:mentor,method:'POST',body:{decision:'approved'}})).status,403,'mentor cannot approve');
- assert.equal((await call(url,{cookie:admin,method:'POST',body:{decision:'approved'}})).status,200,'admin approval');
- assert.equal((await call(url,{cookie:admin,method:'POST',body:{decision:'approved'}})).status,409,'duplicate approval rejected');
+ assert.equal((await call(url,{cookie:mentor,method:'POST',body:{decision:'approved',conflictDeclaration:'no_known_conflict'}})).status,403,'mentor cannot approve');
+ assert.equal((await call(url,{cookie:admin,method:'POST',body:{decision:'approved',conflictDeclaration:'no_known_conflict'}})).status,200,'admin approval');
+ assert.equal((await call(url,{cookie:admin,method:'POST',body:{decision:'approved',conflictDeclaration:'no_known_conflict'}})).status,409,'duplicate approval rejected');
  const own=await call('/organisations/'+a+'/signoffs',{cookie:admin,method:'POST',body:{programmeId:id,evidenceId:secondEvidenceId,amountCents:500,conflictDeclaration:'no_known_conflict'}});
  assert.equal(own.status,201);
- assert.equal((await call('/organisations/'+a+'/signoffs/'+own.data.id+'/decision',{cookie:admin,method:'POST',body:{decision:'approved'}})).status,403,'maker cannot approve own signoff');
+ assert.equal((await call('/organisations/'+a+'/signoffs/'+own.data.id+'/decision',{cookie:admin,method:'POST',body:{decision:'approved',conflictDeclaration:'no_known_conflict'}})).status,403,'maker cannot approve own signoff');
  const investorEmail='investor-'+suffix+'@example.test',governmentEmail='government-'+suffix+'@example.test';
  await member(a,investorEmail,'investor');await member(a,governmentEmail,'government');
  const investor=await login(investorEmail),government=await login(governmentEmail);

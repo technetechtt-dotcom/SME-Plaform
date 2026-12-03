@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createCipheriv,createDecipheriv,randomBytes,randomUUID } from 'node:crypto';
+import { createCipheriv,createDecipheriv,randomBytes,randomUUID,createHash } from 'node:crypto';
 import { pool,transaction } from './db.js';
 import { requireTenant } from './auth.js';
 const maxBytes=524288;
@@ -22,7 +22,7 @@ export async function documentRoutes(app){
   if(!bytes.length||bytes.length>maxBytes||bytes.toString('base64')!==d.content||!mimeMatches(bytes,d.mimeType))return reply.code(400).send({error:'Invalid file format or size'});
   const id=randomUUID(),iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',k,iv);
   cipher.setAAD(Buffer.from(r.tenant.id+':'+id));const encrypted=Buffer.concat([cipher.update(bytes),cipher.final()]);
-  await transaction(async client=>{await client.query('INSERT INTO private_documents(id,organisation_id,owner_id,filename,mime_type,size_bytes,ciphertext,iv,auth_tag) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[id,r.tenant.id,r.user.id,d.filename,d.mimeType,bytes.length,encrypted,iv,cipher.getAuthTag()]);await client.query("INSERT INTO audit_events(organisation_id,actor_id,action,entity,entity_id) VALUES($1,$2,'document.uploaded','document',$3)",[r.tenant.id,r.user.id,id]);});
+  await transaction(async client=>{await client.query('INSERT INTO private_documents(id,organisation_id,owner_id,filename,mime_type,size_bytes,ciphertext,iv,auth_tag,content_sha256) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id,r.tenant.id,r.user.id,d.filename,d.mimeType,bytes.length,encrypted,iv,cipher.getAuthTag(),createHash('sha256').update(bytes).digest('hex')]);await client.query("INSERT INTO audit_events(organisation_id,actor_id,action,entity,entity_id) VALUES($1,$2,'document.uploaded','document',$3)",[r.tenant.id,r.user.id,id]);});
   return reply.code(201).send({id});
  });
  app.get('/organisations/:orgId/documents/:id/download',{preHandler:requireTenant},async(r,reply)=>{

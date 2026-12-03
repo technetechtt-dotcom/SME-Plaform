@@ -250,7 +250,7 @@ export async function tenantRoutes(app) {
   app.get('/organisations/:orgId/signoffs',{preHandler:requireStaff},async request=>{
     const staff=['owner','admin'].includes(request.tenant.role);
     const q=paging(request);
-    const {rows}=await pool.query(`SELECT id,programme_id,amount_cents,status,requested_by,decided_by,decided_at,created_at,evidence_id,conflict_declaration
+    const {rows}=await pool.query(`SELECT id,programme_id,amount_cents,status,requested_by,decided_by,decided_at,created_at,evidence_id,conflict_declaration,approver_conflict_declaration,duplicate_review_note
        FROM milestone_signoffs WHERE organisation_id=$1 AND ($2::boolean OR requested_by=$3)
        ORDER BY created_at DESC LIMIT $4 OFFSET $5`,
        [request.tenant.id,staff,request.user.id,q.limit,q.offset]);
@@ -267,7 +267,7 @@ export async function tenantRoutes(app) {
     return reply.code(201).send(row);
   });
   app.post('/organisations/:orgId/signoffs/:id/decision',{preHandler:requireAdmin},async(request,reply)=>{
-    const data=z.object({decision:z.enum(['approved','rejected'])}).parse(request.body);
+    const data=z.object({decision:z.enum(['approved','rejected']),conflictDeclaration:z.literal('no_known_conflict').optional(),duplicateReviewNote:z.string().trim().min(3).max(2000).optional()}).parse(request.body);
     const id=uuid.parse(request.params.id);
     const result=await transaction(async client=>{
       const {rows}=await client.query('SELECT * FROM milestone_signoffs WHERE id=$1 AND organisation_id=$2 FOR UPDATE',[id,request.tenant.id]);
@@ -276,16 +276,22 @@ export async function tenantRoutes(app) {
       if(signoff.status!=='requested')return {error:'Already processed',code:409};
       if(signoff.requested_by===request.user.id)return {error:'Requester cannot approve their own signoff',code:403};
       if(data.decision==='approved') {
+        if(!data.conflictDeclaration)return {error:'Approver conflict declaration required',code:400};
         if(!signoff.evidence_id)return {error:'Legacy request has no verified evidence; reject and resubmit',code:409};
         const {rows:[evidence]}=await client.query("SELECT v.id FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id WHERE v.id=$1 AND v.organisation_id=$2 AND v.status='approved' AND m.status='completed' FOR SHARE OF v,m",[signoff.evidence_id,request.tenant.id]);if(!evidence)return {error:'Evidence is no longer eligible',code:409};
         const {rows:budget}=await client.query('SELECT budget_cents,status FROM programmes WHERE id=$1 AND organisation_id=$2 FOR UPDATE',[signoff.programme_id,request.tenant.id]);
         if(budget[0]?.status!=='published')return {error:'Programme is not active',code:409};
+        const {rows:[doc]}=await client.query('SELECT d.id,d.content_sha256 FROM milestone_evidence v JOIN private_documents d ON d.id=v.document_id WHERE v.id=$1 AND v.organisation_id=$2',[signoff.evidence_id,request.tenant.id]);
+        if(!doc?.content_sha256)return {error:'Evidence document fingerprint unavailable; submit a newly uploaded document',code:409};
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[request.tenant.id+':'+doc.content_sha256]);
+        const {rows:[duplicate]}=await client.query(`SELECT EXISTS(SELECT 1 FROM milestone_signoffs s JOIN milestone_evidence v ON v.id=s.evidence_id JOIN private_documents d ON d.id=v.document_id WHERE s.organisation_id=$1 AND s.id<>$2 AND s.status='approved' AND d.content_sha256=$3) AS found`,[request.tenant.id,id,doc.content_sha256]);
+        if(duplicate.found&&!data.duplicateReviewNote)return {error:'Matching document previously funded. Independent duplicate review explanation required',code:409};
         const {rows:total}=await client.query('SELECT COALESCE(SUM(amount_cents),0)::bigint AS amount FROM ledger_entries WHERE organisation_id=$1 AND signoff_id IN (SELECT id FROM milestone_signoffs WHERE programme_id=$2)',[request.tenant.id,signoff.programme_id]);
         if(BigInt(total[0].amount)+BigInt(signoff.amount_cents)>BigInt(budget[0].budget_cents))return {error:'Programme budget exceeded',code:409};
         await client.query('INSERT INTO ledger_entries(organisation_id,signoff_id,amount_cents) VALUES($1,$2,$3)',[request.tenant.id,id,signoff.amount_cents]);
       }
-      await client.query('UPDATE milestone_signoffs SET status=$3,decided_by=$4,decided_at=now() WHERE id=$1 AND organisation_id=$2',
-        [id,request.tenant.id,data.decision,request.user.id]);
+      await client.query('UPDATE milestone_signoffs SET status=$3,decided_by=$4,decided_at=now(),approver_conflict_declaration=$5,duplicate_review_note=$6 WHERE id=$1 AND organisation_id=$2',
+        [id,request.tenant.id,data.decision,request.user.id,data.conflictDeclaration??null,data.duplicateReviewNote??null]);
       await audit(client,request,'signoff.'+data.decision,'signoff',id,{amountCents:signoff.amount_cents});
       return {ok:true,decision:data.decision};
     });
