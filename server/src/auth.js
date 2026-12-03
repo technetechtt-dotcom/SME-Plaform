@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { pool, transaction } from './db.js';
 import { token, digest, normaliseEmail, hashPassword, verifyPassword, sessionDays, cookieName, cookieOptions, newTokenExpiry } from './security.js';
+import { configured,generateSecret,seal,open,encodeBase32,matchStep } from './mfa.js';
 import { sendLink } from './email.js';
 const email = z.email().max(254);
 const password = z.string().min(12).max(128);
@@ -73,7 +74,7 @@ export async function authRoutes(app) {
     return reply.code(201).send({message:'Invited account created. You can sign in.'});
   });
   app.post('/auth/login', async (request,reply) => {
-    const data = credentials.parse(request.body), mail = normaliseEmail(data.email);
+    const data = credentials.extend({otp:z.string().max(80).optional()}).parse(request.body), mail = normaliseEmail(data.email);
     const {rows}=await pool.query('SELECT * FROM users WHERE email=$1',[mail]);
     const user=rows[0];
     // Equalise work for unknown accounts to reduce account enumeration.
@@ -85,10 +86,33 @@ export async function authRoutes(app) {
       return reply.code(401).send({error:'Invalid credentials or account unavailable'});
     }
     if(!user.verified_at) return reply.code(403).send({error:'Email verification required'});
+    if(user.mfa_secret){
+      if(!configured())return reply.code(503).send({error:'Account security configuration unavailable'});
+      if(!data.otp)return reply.code(401).send({error:'Authenticator or recovery code required',mfaRequired:true});
+      const ok=await transaction(async client=>{const {rows:[u]}=await client.query('SELECT mfa_secret,mfa_last_step FROM users WHERE id=$1 FOR UPDATE',[user.id]);if(!u?.mfa_secret)return false;const step=matchStep(open(u.mfa_secret),data.otp,u.mfa_last_step);if(step!==null){await client.query('UPDATE users SET mfa_last_step=$2 WHERE id=$1',[user.id,step]);return true;}const recovery=await client.query('DELETE FROM mfa_recovery_codes WHERE user_id=$1 AND code_hash=$2 RETURNING code_hash',[user.id,digest(data.otp)]);return recovery.rowCount===1;});
+      if(!ok){await pool.query("UPDATE users SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts>=4 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1",[user.id]);return reply.code(401).send({error:'Invalid authenticator or recovery code',mfaRequired:true});}
+    }
     await pool.query('UPDATE users SET failed_attempts=0,locked_until=NULL WHERE id=$1',[user.id]);
     await issueSession(reply,user.id);
     await audit(null,user.id,'auth.login');
     return { user:{id:user.id,email:user.email} };
+  });
+  app.get('/auth/mfa/status',{preHandler:requireUser},async request=>{const {rows:[u]}=await pool.query('SELECT mfa_secret IS NOT NULL AS enabled FROM users WHERE id=$1',[request.user.id]);return {enabled:u.enabled,available:configured()};});
+  app.post('/auth/mfa/setup',{preHandler:requireUser},async(request,reply)=>{
+    if(!configured())return reply.code(503).send({error:'MFA is not configured'});
+    const d=z.object({password}).parse(request.body);
+    const {rows:[u]}=await pool.query('SELECT password_hash,mfa_secret FROM users WHERE id=$1',[request.user.id]);
+    if(!await verifyPassword(u.password_hash,d.password))return reply.code(403).send({error:'Invalid password'});
+    if(u.mfa_secret)return reply.code(409).send({error:'MFA already enabled'});
+    const secret=generateSecret();
+    await pool.query("UPDATE users SET mfa_pending=$2,mfa_pending_until=now()+interval '10 minutes' WHERE id=$1 AND mfa_secret IS NULL",[request.user.id,seal(secret)]);
+    return {secret:encodeBase32(secret),issuer:'EDP Connect',account:request.user.email};
+  });
+  app.post('/auth/mfa/enable',{preHandler:requireUser},async(request,reply)=>{
+    if(!configured())return reply.code(503).send({error:'MFA is not configured'});
+    const d=z.object({code:z.string().regex(/^\d{6}$/),password}).parse(request.body);
+    const result=await transaction(async client=>{const {rows:[u]}=await client.query('SELECT password_hash,mfa_secret,mfa_pending,mfa_pending_until FROM users WHERE id=$1 FOR UPDATE',[request.user.id]);if(!u||u.mfa_secret||!u.mfa_pending||new Date(u.mfa_pending_until)<=new Date()||!await verifyPassword(u.password_hash,d.password))return null;const step=matchStep(open(u.mfa_pending),d.code);if(step===null)return null;const codes=Array.from({length:8},()=>token());await client.query('UPDATE users SET mfa_secret=mfa_pending,mfa_pending=NULL,mfa_pending_until=NULL,mfa_last_step=$2 WHERE id=$1',[request.user.id,step]);await client.query('DELETE FROM mfa_recovery_codes WHERE user_id=$1',[request.user.id]);for(const code of codes)await client.query('INSERT INTO mfa_recovery_codes(user_id,code_hash) VALUES($1,$2)',[request.user.id,digest(code)]);await client.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2',[request.user.id,request.user.session_id]);await client.query("INSERT INTO audit_events(actor_id,action) VALUES($1,'auth.mfa_enabled')",[request.user.id]);return codes;});
+    if(!result)return reply.code(400).send({error:'Invalid password, code or expired setup'});return {recoveryCodes:result};
   });
   app.get('/auth/me',{preHandler:requireUser},async request=>{
     const {rows}=await pool.query(`SELECT o.id,o.name,o.status,m.role FROM memberships m JOIN organisations o ON o.id=m.organisation_id WHERE m.user_id=$1 AND m.active=true ORDER BY o.name`,[request.user.id]);

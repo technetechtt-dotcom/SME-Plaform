@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
+import { MfaSettings } from './MfaSettings';
 import { DocumentsPage } from './DocumentsPage';
 import { EnrolmentPages } from './EnrolmentPages';
 import { Overview } from './Overview';
@@ -57,6 +58,7 @@ export function ApiPortal() {
   const [mode,setMode]=useState<'login'|'register'|'forgot'|'reset'|'verify'|'invite'|'resend'>('login');
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
+  const [otp,setOtp]=useState('');
   const [name,setName]=useState('');
   const [slug,setSlug]=useState('');
   const [token,setToken]=useState('');
@@ -119,7 +121,7 @@ export function ApiPortal() {
         setNotice('Invitation accepted. Sign in to continue.');setPassword('');setMode('login');
         window.history.replaceState(null,'',window.location.pathname);
       }else if(mode==='login'){
-        await request('/auth/login',{method:'POST',body:JSON.stringify({email,password})});
+        await request('/auth/login',{method:'POST',body:JSON.stringify({email,password,...(otp?{otp}:{})})});
         await readUser();setPassword('');
       }else if(mode==='register'){
         await request('/auth/register-organisation',{method:'POST',body:JSON.stringify({email,password,organisationName:name,slug})});
@@ -207,6 +209,7 @@ export function ApiPortal() {
           {['login','register','reset','invite'].includes(mode)&&<label className="block text-sm">{mode==='reset'?'New password':'Password'}
             <input className="mt-1 w-full rounded-md border p-2" type="password" required minLength={mode==='login'?1:12} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='login'?'current-password':'new-password'}/>
           </label>}
+          {mode==='login'&&<label className="block text-sm">Authenticator or recovery code (if enabled)<input className="mt-1 w-full rounded-md border p-2" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)}/></label>}
           {['reset','verify','invite'].includes(mode)&&<label className="block text-sm">Verification token
             <input className="mt-1 w-full rounded-md border p-2" required value={token} onChange={e=>setToken(e.target.value)}/>
           </label>}
@@ -265,6 +268,7 @@ export function ApiPortal() {
         {view==='members'&&admin&&<InviteMember tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>} 
         {view==='account'?<div className="space-y-3">
           <p className="text-sm">Account: {user.email}</p>
+          <MfaSettings/>
           <button className="rounded border px-3 py-2" onClick={()=>void exportAccount()}>Export account summary</button>
           <button className="rounded border px-3 py-2 text-red-700" onClick={async()=>{if(!window.confirm('Disable your account and request deletion?'))return;try{await request('/auth/request-deletion',{method:'POST'});setUser(null);setMembers([]);setTenant('');setNotice('Account disabled pending retention review.');}catch(e){setError((e as Error).message);}}}>Request account deletion</button>
           <p className="text-xs text-gray-500">Full legal data-subject export and erasure workflows remain pending.</p>
