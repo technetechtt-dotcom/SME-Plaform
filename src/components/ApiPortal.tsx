@@ -44,7 +44,7 @@ const moduleViews: View[] = ['investor-hub','passports','billing','support','onb
 const navGroups: Array<{ label: string; views: View[] }> = [
   { label: 'Workspace', views: ['overview', 'programmes', 'mentoring', 'collaboration', 'incubation', 'course-design', 'curriculum', 'development', 'learning', 'graduation', 'tasks', 'applications', 'enrolments', 'milestones'] },
   { label: 'Evidence & growth', views: ['documents', 'milestone-evidence', 'growth-passport', 'passports', 'returns', 'sessions', 'signoffs'] },
-  { label: 'Investor', views: ['investment', 'investor-hub', 'institutional', 'impact-report'] },
+  { label: 'Funding & outcomes', views: ['investment', 'investor-hub', 'institutional', 'impact-report'] },
   { label: 'Enterprise', views: ['enterprise','advisory'] },
   { label: 'Ecosystem', views: ['ecosystem','advanced','regional'] },
   { label: 'Operations', views: ['members', 'audit'] },
@@ -52,12 +52,13 @@ const navGroups: Array<{ label: string; views: View[] }> = [
   { label: 'Account', views: ['account'] }
 ];
 const viewLabels: Partial<Record<View, string>> = {
-  incubation: 'Incubation & development', development: 'Business development studio', ecosystem: 'Ecosystem & market access', graduation: 'Graduation & alumni', learning: 'Workshops & assessments', curriculum: 'Curriculum resources', enterprise: 'Enterprise operations', advisory: 'Advisory & funding', advanced: 'Resources & innovation', regional: 'Regional intelligence', mentoring: 'Mentor & entrepreneur management', collaboration: 'Community & calendar', 'course-design': 'Course library & design',
+  incubation: 'Incubation & development', development: 'Business development studio', ecosystem: 'Ecosystem & market access', graduation: 'Graduation & alumni', learning: 'Workshops & assessments', curriculum: 'Curriculum resources', enterprise: 'Enterprise operations', advisory: 'Advisory & funding', advanced: 'Resources & innovation', regional: 'Regional intelligence', mentoring: 'Service provider & entrepreneur management', collaboration: 'Community & calendar', 'course-design': 'Course library & design',
   'investor-hub': 'Due-diligence hub', passports: 'Passport sharing', billing: 'Billing & branding',
   support: 'Support', onboarding: 'Onboarding', 'growth-passport': 'Growth Passport',
   'milestone-evidence': 'Milestone evidence', 'impact-report': 'Impact report'
 };
-const groupIcons:Record<string,typeof LayoutDashboardIcon>={'Workspace':LayoutDashboardIcon,'Evidence & growth':TrendingUpIcon,'Investor':BriefcaseBusinessIcon,'Enterprise':Building2Icon,'Ecosystem':GlobeIcon,'Operations':SettingsIcon,'Commercial':WalletIcon,'Account':UserRoundIcon};
+const groupIcons:Record<string,typeof LayoutDashboardIcon>={'Workspace':LayoutDashboardIcon,'Evidence & growth':TrendingUpIcon,'Funding & outcomes':BriefcaseBusinessIcon,'Enterprise':Building2Icon,'Ecosystem':GlobeIcon,'Operations':SettingsIcon,'Commercial':WalletIcon,'Account':UserRoundIcon};
+export const stakeholderLabel=(role:string)=>({owner:'Organisation owner',admin:'Organisation administrator',mentor:'Service provider',beneficiary:'Entrepreneur',viewer:'Organisation viewer',investor:'Legacy funding access',government:'Legacy institutional access'}[role]||role);
 function pageFromUrl(): View | null {
   const p=window.location.pathname.replace(/\/+$/,'')||'/';
   if(p==='/'||p==='/app'||p==='/app/')return 'overview';
@@ -310,7 +311,7 @@ export function ApiPortal() {
       </div>
       <label className="block text-sm font-medium">Organisation
         <select value={tenant} onChange={e=>{setItems([]);setTenant(e.target.value);const role=memberships.find(m=>m.id===e.target.value)?.role;navigate(role==='investor'?'investment':role==='government'?'institutional':'overview');}} className="mt-2 w-full rounded-md border p-2">
-          {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
+          {memberships.filter(m=>m.status==='active').map(m=><option key={m.id} value={m.id}>{m.name} ({stakeholderLabel(m.role)})</option>)}
           {!memberships.some(m=>m.status==='active')&&<option value="">No active organisation</option>}
         </select>
       </label>
@@ -341,7 +342,7 @@ export function ApiPortal() {
       </div>
     </aside>
     <main className="edp-main flex-1 min-w-0 w-full max-w-[1600px] mx-auto p-4 md:p-7 xl:p-10 space-y-5">
-      <header className="flex flex-wrap gap-3 items-center justify-between"><div><p className="edp-eyebrow text-slate-500">{active?.name||'Your workspace'} / Workspace</p><p className="text-lg font-semibold text-slate-800 capitalize">{showPlatformAdmin?'Platform administration':t(viewLabels[view]||view)}</p></div>{active&&<span className="edp-role-chip">{active.role==='beneficiary'?'Entrepreneur':active.role==='owner'?'Organisation owner':active.role}</span>}</header>
+      <header className="flex flex-wrap gap-3 items-center justify-between"><div><p className="edp-eyebrow text-slate-500">{active?.name||'Your workspace'} / Workspace</p><p className="text-lg font-semibold text-slate-800 capitalize">{showPlatformAdmin?'Platform administration':t(viewLabels[view]||view)}</p></div>{active&&<span className="edp-role-chip">{stakeholderLabel(active.role)}</span>}</header>
       {error&&<Warning message={error}/>}
       {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-800">{notice}</p>}
       {token&&pendingInvite&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setPendingInvite(false);setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
@@ -391,11 +392,11 @@ export function ApiPortal() {
           <ul className="divide-y">
             {items.map(item=><li key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0 flex-1"><p className="font-medium break-words">{'name' in item?item.name:'title' in item?item.title:'business_name' in item?item.business_name:'email' in item?item.email:'Record'}</p>
-                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?item.role:''}</p>{'evidence_note' in item&&<div className="text-sm break-words">{item.evidence_note&&<p>Evidence: {item.evidence_note}</p>}{item.review_note&&<p>Review: {item.review_note}</p>}</div>}{'description' in item&&<><p className="text-sm break-words">{item.description}</p>{admin&&<p className="text-sm">Budget: {new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(item.budget_cents)/100)}</p>}</>}
+                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?stakeholderLabel(item.role):''}</p>{'evidence_note' in item&&<div className="text-sm break-words">{item.evidence_note&&<p>Evidence: {item.evidence_note}</p>}{item.review_note&&<p>Review: {item.review_note}</p>}</div>}{'description' in item&&<><p className="text-sm break-words">{item.description}</p>{admin&&<p className="text-sm">Budget: {new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(item.budget_cents)/100)}</p>}</>}
               </div>
               {view==='members'&&active?.role==='owner'&&'email' in item&&item.role!=='owner'&&<div className="flex gap-2 flex-wrap">
                 <label className="text-xs">Role<select aria-label={`Role for ${item.email}`} value={item.role} onChange={e=>void updateMember(item.id,{role:e.target.value})} className="block border rounded p-2">
-                {['admin','mentor','beneficiary','investor','government','viewer'].map(r=><option key={r} value={r}>{r}</option>)}
+                {(['admin','mentor','beneficiary','viewer'].includes(item.role)?['admin','mentor','beneficiary','viewer']:[item.role,'admin','mentor','beneficiary','viewer']).map(r=><option key={r} value={r}>{stakeholderLabel(r)}</option>)}
                 </select></label>
                 <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>void updateMember(item.id,{active:!item.active})}>{item.active?'Deactivate':'Reactivate'}</button>
               </div>}

@@ -17,10 +17,10 @@ export function InviteMember({tenant,onSuccess}:{tenant:string;onSuccess:()=>voi
   finally{setBusy(false);}
  };
  return <form onSubmit={submit} className="rounded-lg border p-4 space-y-3">
-  <h3 className="font-semibold">Invite a member</h3>
+  <h3 className="font-semibold">Invite a service provider or entrepreneur</h3>
   <label className="block text-sm">Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded border p-2"/></label>
   <label className="block text-sm">Role<select value={role} onChange={e=>setRole(e.target.value)} className="mt-1 w-full rounded border p-2">
-  <option value="admin">Administrator</option><option value="mentor">Mentor</option><option value="beneficiary">SME beneficiary</option><option value="viewer">Viewer</option><option value="investor">Invited investor</option><option value="government">Institutional observer</option>
+  <option value="mentor">Service provider / mentor</option><option value="beneficiary">Entrepreneur</option><option value="admin">Organisation administrator</option><option value="viewer">Organisation viewer</option>
   </select></label>
   {error&&<p role="alert" className="text-red-700">{error}</p>}
   {message&&<p role="status" className="text-green-700">{message}</p>}
