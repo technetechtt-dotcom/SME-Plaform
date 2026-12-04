@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {readLocale,saveLocale,translate,type Locale} from '../lib/locale';
-import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
+import { LogOutIcon, RefreshCwIcon, LayoutDashboardIcon, TrendingUpIcon, BriefcaseBusinessIcon, Building2Icon, GlobeIcon, SettingsIcon, WalletIcon, UserRoundIcon, SearchIcon, ChevronDownIcon, MenuIcon, ArrowUpRightIcon, GraduationCapIcon } from 'lucide-react';
 import { MfaSettings } from './MfaSettings';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
@@ -57,6 +57,7 @@ const viewLabels: Partial<Record<View, string>> = {
   support: 'Support', onboarding: 'Onboarding', 'growth-passport': 'Growth Passport',
   'milestone-evidence': 'Milestone evidence', 'impact-report': 'Impact report'
 };
+const groupIcons:Record<string,typeof LayoutDashboardIcon>={'Workspace':LayoutDashboardIcon,'Evidence & growth':TrendingUpIcon,'Investor':BriefcaseBusinessIcon,'Enterprise':Building2Icon,'Ecosystem':GlobeIcon,'Operations':SettingsIcon,'Commercial':WalletIcon,'Account':UserRoundIcon};
 function pageFromUrl(): View | null {
   const p=window.location.pathname.replace(/\/+$/,'')||'/';
   if(p==='/'||p==='/app'||p==='/app/')return 'overview';
@@ -93,7 +94,7 @@ export function ApiPortal() {
   const [isPlatformAdmin,setIsPlatformAdmin]=useState(false);
   const [showPlatformAdmin,setShowPlatformAdmin]=useState(false);
   const navigate=(next:View)=>{
-    setItems([]);setError('');setNotice('');setView(next);setRouteMissing(false);setShowPlatformAdmin(false);setNavOpen(false);
+    setItems([]);setError('');setNotice('');setView(next);setRouteMissing(false);setShowPlatformAdmin(false);setNavOpen(false);setNavSearch('');
     window.history.pushState(null,'','/app/'+next);
   };
   const [items,setItems]=useState<Array<Programme | Task | Application | MemberItem>>([]);
@@ -108,6 +109,7 @@ export function ApiPortal() {
   const [authLoading,setAuthLoading]=useState(true);
   const [navOpen,setNavOpen]=useState(false);
   const [navSearch,setNavSearch]=useState('');
+  const [collapsed,setCollapsed]=useState<Record<string,boolean>>({});
   const [name,setName]=useState('');
   const [slug,setSlug]=useState('');
   const [token,setToken]=useState('');
@@ -259,8 +261,9 @@ export function ApiPortal() {
   };
   if(authLoading)return <main className="min-h-screen grid place-items-center bg-slate-50"><p role="status">Loading secure workspace…</p></main>;
   if(!user){
-    return <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white p-7 rounded-xl shadow border space-y-4">
+    return <main className="edp-auth min-h-screen grid lg:grid-cols-2">
+      <section className="edp-auth-story hidden lg:flex flex-col justify-between p-12 xl:p-16 text-white"><a href="/" className="flex gap-3 items-center text-xl font-bold"><GraduationCapIcon/> EDP Connect</a><div className="max-w-lg"><p className="edp-eyebrow">THE ENTERPRISE DEVELOPMENT WORKSPACE</p><h2 className="text-5xl font-semibold leading-tight mt-5">Build capability. Unlock potential.</h2><p className="mt-5 text-lg text-teal-50/80">One connected space for organisations, mentors and entrepreneurs to turn learning into measurable business progress.</p><div className="mt-8 space-y-4">{['Design and deliver incubation programmes','Guide entrepreneurs with practical development plans','Track progress and prepare for investment'].map(t=><p key={t} className="flex gap-3 items-center text-sm"><ArrowUpRightIcon size={18}/>{t}</p>)}</div></div><p className="text-xs text-teal-50/70">Digital incubation · Enterprise development · Market access</p></section><div className="flex items-center justify-center p-5 sm:p-10">
+      <div className="edp-auth-card w-full max-w-md bg-white p-6 sm:p-9 rounded-2xl space-y-5">
         <a href="/" className="text-sm text-blue-700 underline">Back to website</a>
         <h1 className="text-2xl font-semibold">EDP Connect</h1>
         <p className="text-sm text-gray-600">Secure account portal · {mode==='login'?'Sign in':mode==='register'?'Register your organisation':mode==='forgot'?'Recover account':mode==='resend'?'Resend verification':mode==='verify'?'Verify email':mode==='invite'?'Accept invitation':'Reset password'}</p>
@@ -292,17 +295,17 @@ export function ApiPortal() {
         </div>
         <p className="text-xs text-gray-500"><a className="underline" href="/security">Security & privacy</a> · <a className="underline" href="/investor-demo">Investor preview</a></p>
         <p className="text-xs text-gray-500">New organisations require approval. This portal is a foundation and not yet production certified.</p>
-      </div>
+      </div></div>
     </main>;
   }
   const brandName=branding?.brand_name||active?.name||'EDP Connect';
-  const primary=/^#[0-9a-fA-F]{6}$/.test(branding?.primary_color||'')?(branding?.primary_color as string):'#111827';
-  return <div className="min-h-screen bg-gray-50 md:flex">
-    <aside className="bg-white border-b md:border-b-0 md:border-r md:w-72 md:shrink-0 p-4 space-y-4 md:sticky md:top-0 md:h-screen md:overflow-y-auto">
+  const primary=/^#[0-9a-fA-F]{6}$/.test(branding?.primary_color||'')?(branding?.primary_color as string):'#0f766e';
+  return <div className="edp-shell min-h-screen md:flex">
+    <aside className="edp-sidebar bg-white border-b md:border-b-0 md:border-r md:w-72 md:shrink-0 p-4 space-y-4 md:sticky md:top-0 md:h-screen md:overflow-y-auto">
       <label className="block text-xs">Interface language / Taal / Ulimi<select className="w-full rounded border p-2 text-sm" value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="af">Afrikaans</option><option value="zu">isiZulu</option></select></label>
       {locale!=='en'&&<p className="text-xs text-gray-500">Navigation translation preview. Content and forms remain in English.</p>}
       <div className="flex items-center gap-3">
-        {branding?.logo_url?<img src={branding.logo_url} alt="" className="h-9 w-9 rounded object-contain"/>:null}
+        {branding?.logo_url?<img src={branding.logo_url} alt="" className="h-10 w-10 rounded-lg object-contain"/>:<span className="edp-brand-mark"><GraduationCapIcon size={22}/></span>}
         <div className="min-w-0"><h1 className="font-semibold text-lg leading-tight truncate">{brandName}</h1><p className="text-xs text-gray-600 break-all">{user.email}</p></div>
       </div>
       <label className="block text-sm font-medium">Organisation
@@ -312,21 +315,24 @@ export function ApiPortal() {
         </select>
       </label>
       {!tenant&&<p className="text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
-      <button type="button" className="md:hidden w-full rounded border p-2 text-left" aria-expanded={navOpen} aria-controls="workspace-navigation" onClick={()=>setNavOpen(v=>!v)}>{navOpen?'Close workspace menu':'Open workspace menu'} · {t(viewLabels[view]||view)}</button>
+      <button type="button" className="md:hidden w-full rounded-xl border p-3 text-left flex items-center gap-2" aria-expanded={navOpen} aria-controls="workspace-navigation" onClick={()=>setNavOpen(v=>!v)}><MenuIcon size={18}/>{navOpen?'Close workspace menu':'Open workspace menu'} · {t(viewLabels[view]||view)}</button>
       {(tenant||view==='account')&&<nav id="workspace-navigation" aria-label="Portal pages" className={`${navOpen?'flex':'hidden'} md:flex flex-col gap-4 pb-1`}>
-        <label className="block text-xs">Find a page<input className="mt-1 w-full rounded border p-2 text-sm" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Search workspace…"/></label>
+        <label className="block text-xs"><span className="flex items-center gap-2"><SearchIcon size={14}/> Find a page</span><input className="mt-1 w-full rounded border p-2 text-sm" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Search workspace…"/></label>
         {navGroups.map(group=>{
           const views=(tenant?group.views.filter(v=>allowedViews.includes(v)):group.views.filter(v=>v==='account')).filter(v=>(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase())||t(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase()));
           if(!views.length)return null;
-          return <div key={group.label} className="min-w-max md:min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{t(group.label)}</p>
-            <div className="flex flex-col gap-1">
+          const Icon=groupIcons[group.label]||LayoutDashboardIcon;
+          const expanded=!!navSearch||!collapsed[group.label]||views.includes(view);
+          return <div key={group.label} className="min-w-0">
+            <button type="button" aria-expanded={expanded} className="edp-nav-group" onClick={()=>setCollapsed(c=>({...c,[group.label]:expanded}))}><Icon size={16}/><span className="flex-1 text-left">{t(group.label)}</span><ChevronDownIcon size={14} className={expanded?'':'-rotate-90'}/></button>
+            {expanded&&<div className="flex flex-col gap-1">
               {views.map(item=><button key={item} aria-current={view===item&&!showPlatformAdmin?'page':undefined} onClick={()=>navigate(item)}
-                className={`rounded px-3 py-2 text-sm text-left break-words capitalize ${view===item&&!showPlatformAdmin?'text-white':'text-gray-700 hover:bg-gray-100'}`}
+                className={`edp-nav-item rounded-lg px-3 py-2 text-sm text-left break-words capitalize ${view===item&&!showPlatformAdmin?'text-white':'text-gray-700 hover:bg-gray-100'}`}
                 style={view===item&&!showPlatformAdmin?{backgroundColor:primary}:undefined}>{t(viewLabels[item]||item)}</button>)}
-            </div>
+            </div>}
           </div>;
         })}
+        {navSearch&&!allowedViews.some(v=>(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase())||t(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase()))&&<p className="text-sm text-slate-500">No matching pages.</p>}
       </nav>}
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2 w-full text-left text-sm">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
       <div className="flex items-center gap-2">
@@ -334,7 +340,8 @@ export function ApiPortal() {
         <button onClick={()=>void logout()} className="rounded border p-2 flex gap-2 items-center text-sm"><LogOutIcon size={18}/>{t('Sign out')}</button>
       </div>
     </aside>
-    <main className="flex-1 min-w-0 w-full max-w-6xl p-4 md:p-6 space-y-5">
+    <main className="edp-main flex-1 min-w-0 w-full max-w-[1600px] mx-auto p-4 md:p-7 xl:p-10 space-y-5">
+      <header className="flex flex-wrap gap-3 items-center justify-between"><div><p className="edp-eyebrow text-slate-500">{active?.name||'Your workspace'} / Workspace</p><p className="text-lg font-semibold text-slate-800 capitalize">{showPlatformAdmin?'Platform administration':t(viewLabels[view]||view)}</p></div>{active&&<span className="edp-role-chip">{active.role==='beneficiary'?'Entrepreneur':active.role==='owner'?'Organisation owner':active.role}</span>}</header>
       {error&&<Warning message={error}/>}
       {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-800">{notice}</p>}
       {token&&pendingInvite&&<section className="border rounded p-4 bg-white"><p>Accept the organisation invitation for {user.email}.</p><button className="border rounded p-2" onClick={async()=>{try{await request('/invitations/accept',{method:'POST',body:JSON.stringify({token})});setToken('');setPendingInvite(false);setMode('login');window.history.replaceState(null,'',window.location.pathname);await readUser();setNotice('Invitation accepted.');}catch(e){setError((e as Error).message);}}}>Accept invitation</button></section>}
@@ -342,7 +349,7 @@ export function ApiPortal() {
       {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate(home)}>Go to workspace</button></section>}
       {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate(home)}>Back to workspace</button></section>}
       {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<>
-      <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4 min-w-0" key={`${tenant}:${view}:${view==='account'?0:refresh}`}>
+      <section className="edp-workspace bg-white border rounded-2xl p-4 md:p-6 space-y-4 min-w-0" key={`${tenant}:${view}:${view==='account'?0:refresh}`}>
         {moduleViews.includes(view)?<>
         {view==='course-design'&&<CourseDesignPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='collaboration'&&<CollaborationPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}

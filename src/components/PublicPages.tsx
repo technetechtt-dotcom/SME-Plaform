@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
+import { ArrowUpRight, GraduationCap, Building2, Users, TrendingUp, BookOpen, ShieldCheck } from 'lucide-react';
 import { API, money } from '../lib/api';
 
-const shell = 'min-h-screen bg-white text-gray-900';
+const shell = 'edp-public min-h-screen bg-white text-gray-900';
 const wrap = 'mx-auto max-w-6xl px-4 py-10';
 
 function PublicHeader() {
   return <header className="border-b">
     <div className="mx-auto max-w-6xl px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-      <a href="/" className="font-bold text-xl">EDP Connect</a>
+      <a href="/" className="font-bold text-xl flex gap-2 items-center"><span className="edp-brand-mark"><GraduationCap size={22}/></span> EDP Connect</a>
       <nav className="flex flex-wrap gap-4 text-sm items-center" aria-label="Public">
         <a className="hover:underline" href="/features">Features</a>
         <a className="hover:underline" href="/pricing">Pricing</a>
@@ -33,28 +34,12 @@ export function MarketingHome() {
   return <div className={shell} data-testid="marketing-home">
     <PublicHeader />
     <main className={wrap}>
-      <section className="py-10 max-w-3xl">
-        <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Digital incubation · Enterprise development · Supplier development</p>
-        <h1 className="text-4xl md:text-5xl font-bold mt-3">Build stronger businesses. Demonstrate measurable progress.</h1>
-        <p className="mt-4 text-lg text-gray-600">EDP Connect connects organisations, mentors and entrepreneurs in one digital incubation and enterprise development platform. Build programmes, deliver learning, assign development plans, monitor outcomes and prepare businesses for commercial and investment opportunities.</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <a className="rounded-md bg-gray-900 text-white px-5 py-3" href="/app/overview">Start your workspace</a>
-          <a className="rounded-md border px-5 py-3" href="/investor-demo">View the investor demo</a>
-        </div>
+      <section className="edp-landing-hero grid gap-8 lg:grid-cols-[1.15fr_0.85fr] items-center p-6 sm:p-10 lg:p-14">
+        <div><p className="edp-eyebrow text-teal-200">Digital incubation · Enterprise development</p><h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.08] tracking-tight mt-4">Build stronger businesses. <span className="text-teal-200">Demonstrate measurable progress.</span></h1><p className="mt-5 text-base sm:text-lg text-slate-200 max-w-xl">Connect organisations, mentors and entrepreneurs in one workspace for learning, business development and investment preparation.</p><div className="mt-7 flex flex-wrap gap-3"><a className="edp-hero-action" href="/app/overview">Start your workspace <ArrowUpRight size={17}/></a><a className="rounded-xl border border-white/40 px-5 py-3 text-white font-medium" href="/investor-demo">View the investor demo</a></div></div>
+        <div className="edp-product-preview"><p className="edp-eyebrow text-teal-700">HOW IT WORKS</p><h2 className="text-xl font-semibold mt-2">From learning to growth</h2><div className="space-y-3 mt-5">{[{Icon:Building2,title:'Organisations',desc:'Create programmes and monitor outcomes'},{Icon:Users,title:'Mentors',desc:'Assign courses and development plans'},{Icon:BookOpen,title:'Entrepreneurs',desc:'Learn, build and submit evidence'},{Icon:TrendingUp,title:'Investors',desc:'Review scoped growth evidence'}].map(({Icon,title,desc},i)=><div key={title} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3"><span className="edp-tile-icon"><Icon size={21}/></span><div className="flex-1"><p className="font-semibold text-sm">{title}</p><p className="text-xs text-slate-600">{desc}</p></div><span className="text-xs text-slate-500">0{i+1}</span></div>)}</div><p className="mt-4 text-xs text-slate-500">Illustrative product workflow, not customer or performance data.</p></div>
       </section>
-      <section className="grid md:grid-cols-3 gap-4 py-6">
-        {[
-          ['Digital incubation', 'Reusable courses, curriculum design, assessments, mentoring, assignments and completion records in one workspace.'],
-          ['Enterprise development', 'Business workbooks, development plans, supplier support and evidence reviews help institutions track progress.'],
-          ['Investment preparation', 'Scoped due-diligence workspaces, Growth Passports and institutional reporting support evidence-based review.']
-        ].map(([title, body]) => <article key={title} className="border rounded-xl p-5">
-          <h2 className="font-semibold">{title}</h2><p className="text-sm text-gray-600 mt-2">{body}</p>
-        </article>)}
-      </section>
-      <section className="grid md:grid-cols-3 gap-4 py-6 text-center">
-        {[['Learning', 'programme modules and assessed progress'], ['Privacy', 'controlled privacy request administration'], ['TOTP', 'MFA available for privileged accounts']].map(([big, small]) =>
-          <div key={small} className="rounded-xl bg-gray-50 p-6"><p className="text-3xl font-bold">{big}</p><p className="text-sm text-gray-600 mt-1">{small}</p></div>)}
-      </section>
+      <section className="py-12"><p className="edp-eyebrow text-teal-700">ONE CONNECTED PLATFORM</p><h2 className="text-3xl font-semibold tracking-tight mt-2">Support the entire enterprise journey.</h2><div className="grid md:grid-cols-3 gap-4 mt-6">{[{Icon:GraduationCap,title:'Digital incubation',body:'Reusable courses, curriculum design, assessments and completion records.'},{Icon:TrendingUp,title:'Enterprise development',body:'Business workbooks, individual development plans and supplier support.'},{Icon:ShieldCheck,title:'Investment preparation',body:'Scoped due-diligence workspaces, Growth Passports and institutional reports.'}].map(({Icon,title,body})=><article key={title} className="edp-metric"><span className="edp-tile-icon"><Icon size={24}/></span><h3 className="font-semibold text-lg mt-4">{title}</h3><p className="text-sm text-slate-600 mt-2 leading-relaxed">{body}</p><a href="/features" className="inline-flex items-center gap-1 text-sm font-medium text-teal-800 mt-4">Explore features <ArrowUpRight size={15}/></a></article>)}</div></section>
+      <section className="rounded-2xl bg-teal-50 p-6 sm:p-9 flex flex-wrap gap-5 items-center justify-between"><div><h2 className="text-2xl font-semibold">See the connected development journey.</h2><p className="mt-2 text-sm text-slate-600">Explore the clearly labelled investor preview or sign in to your organisation.</p></div><a href="/investor-demo" className="rounded-xl bg-teal-800 text-white px-5 py-3 font-medium">Explore investor preview</a></section>
     </main>
     <PublicFooter />
   </div>;

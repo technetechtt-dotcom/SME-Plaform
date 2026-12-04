@@ -1,0 +1,3 @@
+# Production UI refresh
+
+Shared deep teal, slate and white visual system; role-aware dashboard with live task completion and shortcut cards; grouped icon navigation with search and mobile disclosure; split desktop sign-in; public landing journey. Existing API contracts and role permissions unchanged. Local system fonts remove external font request. Focus rings, reduced-motion styling and mobile spacing included. No browser screenshots or live visual approval in this pass; run desktop/mobile Playwright checks and verify institutional colour contrast and long content before rollout.
