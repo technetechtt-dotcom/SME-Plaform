@@ -1,0 +1,22 @@
+import {useEffect,useState} from 'react';
+import {request} from '../lib/api';
+type P={id:string;name:string;status:string;budget_cents:string|null};
+type E={id:string;programme_id:string;entrepreneur:string;provider:string|null;modules:number;approved:number;open_tasks:number;completed_plans:number;graduated:boolean};
+type A={id:string;programme_id:string;status:string;starts_on:string;ends_on:string;display_name:string};
+type Data={programmes:P[];enrolments:E[];appointments:A[]};
+type Target='providers'|'mentoring'|'incubation'|'course-design'|'tasks'|'collaboration'|'graduation'|'enrolments'|'programmes';
+export function ProgrammeCentre({tenant,role,onNavigate}:{tenant:string;role:string;onNavigate:(v:Target)=>void}){
+ const [data,setData]=useState<Data|null>(null),[pid,setPid]=useState(''),[eid,setEid]=useState(''),[error,setError]=useState('');
+ const admin=['owner','admin'].includes(role);
+ useEffect(()=>{let active=true;request<Data>('/organisations/'+tenant+'/programme-centre').then(d=>{if(active){setData(d);setPid(d.programmes[0]?.id||'');}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[tenant]);
+ const rows=data?.enrolments.filter(e=>e.programme_id===pid)||[],p=data?.programmes.find(p=>p.id===pid),person=rows.find(e=>e.id===eid),done=rows.filter(e=>e.graduated).length;
+ return <section className="space-y-5"><header className="edp-dashboard-hero"><p className="edp-eyebrow">PROGRAMME WORKSPACE</p><h2 className="text-3xl font-semibold mt-2">{admin?'Programme command centre':role==='mentor'?'My programme portfolio':'My learning journey'}</h2><p className="mt-2 text-sm">Select a programme to view live progress and related activities.</p></header>{error&&<p role="alert">{error}</p>}{!data&&!error&&<p role="status">Loading programme records…</p>}
+ <label className="block text-sm">Programme<select className="block w-full rounded border p-2" value={pid} onChange={e=>{setPid(e.target.value);setEid('');}}><option value="">Select programme</option>{data?.programmes.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+ {data&&!p&&<div className="edp-metric">No accessible programmes yet. {admin&&<button className="underline" onClick={()=>onNavigate('programmes')}>Create a programme</button>}</div>}
+ {p&&<><h3 className="text-xl font-semibold">{p.name} · {p.status}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Enrolments',rows.length],['Graduated',done],['Completion rate',rows.length?Math.round(done/rows.length*100)+'%':'—'],['Open tasks',rows.reduce((n,e)=>n+e.open_tasks,0)]].map(([k,v])=><div key={k} className="edp-metric"><p className="text-sm text-slate-600">{k}</p><strong className="text-3xl">{v}</strong></div>)}</div>
+ <div className="flex flex-wrap gap-2">{(['mentoring','incubation','course-design','tasks','collaboration','graduation',...(role!=='beneficiary'?['providers']:[])] as Target[]).map(v=><button key={v} className="rounded-lg border px-3 py-2 text-sm capitalize" onClick={()=>onNavigate(v)}>{v.replace(/-/g,' ')}</button>)}</div>
+ <h3 className="font-semibold">{role==='beneficiary'?'My progress':'Entrepreneur progress'}</h3>{rows.map(e=><button key={e.id} className="edp-metric block w-full text-left" onClick={()=>setEid(e.id)}><strong>{e.entrepreneur}</strong><p className="text-sm">{e.provider||'Provider not assigned'} · {e.approved}/{e.modules} modules approved</p><div className="mt-3 h-2 rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{width:(e.modules?Math.min(100,e.approved/e.modules*100):0)+'%'}}/></div></button>)}
+ {person&&<article className="edp-metric space-y-2"><h3 className="font-semibold">Development profile — {person.entrepreneur}</h3><p>Provider: {person.provider||'Not assigned'}</p><p>Completed development plans: {person.completed_plans}</p><p>Open tasks: {person.open_tasks}</p><p>Graduation: {person.graduated?'Completed':'In progress'}</p><button className="underline" onClick={()=>onNavigate('mentoring')}>Open development workspace</button></article>}
+ {role!=='beneficiary'&&<><h3 className="font-semibold">Provider appointments</h3>{data?.appointments.filter(a=>a.programme_id===pid).map(a=><article key={a.id} className="edp-metric"><strong>{a.display_name}</strong><p className="text-sm">{a.status} · {a.starts_on.slice(0,10)} – {a.ends_on.slice(0,10)}</p></article>)}<button className="underline" onClick={()=>onNavigate('providers')}>Manage appointments</button></>}</>}
+ </section>;
+}

@@ -253,7 +253,7 @@ export async function tenantRoutes(app) {
     const staff=['owner','admin'].includes(request.tenant.role);
     const q=paging(request);
     const {rows}=await pool.query(`SELECT id,programme_id,amount_cents,status,requested_by,decided_by,decided_at,created_at,evidence_id,conflict_declaration,approver_conflict_declaration,duplicate_review_note
-       FROM milestone_signoffs WHERE organisation_id=$1 AND ($2::boolean OR requested_by=$3)
+       FROM milestone_signoffs WHERE organisation_id=$1 AND ($2::boolean OR (requested_by=$3 AND EXISTS(SELECT 1 FROM provider_appointments a WHERE a.organisation_id=milestone_signoffs.organisation_id AND a.programme_id=milestone_signoffs.programme_id AND a.provider_id=$3 AND a.status='accepted' AND current_date BETWEEN a.starts_on AND a.ends_on)))
        ORDER BY created_at DESC LIMIT $4 OFFSET $5`,
        [request.tenant.id,staff,request.user.id,q.limit,q.offset]);
     return {data:rows,page:q.page,limit:q.limit};

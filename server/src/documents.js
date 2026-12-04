@@ -112,15 +112,15 @@ export async function documentRoutes(app) {
       page: z.coerce.number().int().min(1).default(1),
       limit: z.coerce.number().int().min(1).max(100).default(50)
     }).parse(request.query || {});
-    const staff = staffRoles.includes(request.tenant.role);
+    const staff = adminRoles.includes(request.tenant.role);
     const data = await tenantTransaction(request.tenant.id, request.user.id, async client => {
       const { rows } = await client.query(
         `SELECT ${rowShape} FROM private_documents
          WHERE organisation_id=$1 AND scan_status<>'deleted'
            AND ($2::text IS NULL OR scan_status=$2)
-           AND ($3::boolean OR owner_id=$4)
+           AND ($3::boolean OR owner_id=$4 OR ($7='mentor' AND EXISTS(SELECT 1 FROM milestone_evidence v JOIN development_milestones m ON m.id=v.milestone_id AND m.organisation_id=v.organisation_id JOIN enrolments e ON e.id=m.enrolment_id AND e.organisation_id=m.organisation_id WHERE v.document_id=private_documents.id AND v.organisation_id=$1 AND e.mentor_id=$4)))
          ORDER BY created_at DESC LIMIT $5 OFFSET $6`,
-        [request.tenant.id, query.status || null, staff, request.user.id, query.limit, (query.page - 1) * query.limit]
+        [request.tenant.id, query.status || null, staff, request.user.id, query.limit, (query.page - 1) * query.limit,request.tenant.role]
       );
       return rows;
     });

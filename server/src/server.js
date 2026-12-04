@@ -14,6 +14,7 @@ import { platformAdminRoutes } from './platform-admin.js';
 import { privacyRoutes } from './privacy.js';
 import { investorRoutes } from './investor.js';
 import { certificateVerificationRoutes } from './certificate-verification.js';
+import { programmeCentreRoutes } from './programme-centre.js';
 import { providerRoutes } from './providers.js';
 import { courseDesignRoutes } from './course-design.js';
 import { collaborationRoutes } from './collaboration.js';
@@ -77,6 +78,7 @@ await app.register(mentoringRoutes,{prefix:'/api'});
 await app.register(collaborationRoutes,{prefix:'/api'});
 await app.register(courseDesignRoutes,{prefix:'/api'});
 await app.register(providerRoutes,{prefix:'/api'});
+await app.register(programmeCentreRoutes,{prefix:'/api'});
 await app.register(certificateVerificationRoutes,{prefix:'/api'});
 try {await app.listen({host:'0.0.0.0',port:Number(process.env.PORT||4000)});}
 catch(error){app.log.error(error);process.exit(1);}
