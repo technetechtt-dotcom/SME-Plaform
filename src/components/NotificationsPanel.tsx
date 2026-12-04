@@ -1,0 +1,11 @@
+import {useEffect,useState} from 'react';
+import {request} from '../lib/api';
+type Target='tasks'|'mentoring'|'collaboration'|'programme-centre';
+type N={id:string;title:string;detail:string;destination:Target;created_at:string;read_at:string|null};
+export function NotificationsPanel({tenant,onNavigate}:{tenant:string;onNavigate:(v:Target)=>void}){
+ const [data,setData]=useState<N[]>([]),[unread,setUnread]=useState(0),[error,setError]=useState(''),[rev,setRev]=useState(0),[busy,setBusy]=useState(false);
+ const base='/organisations/'+tenant+'/notifications';
+ useEffect(()=>{let live=true;request<{data:N[];unread:number}>(base).then(d=>{if(live){setData(d.data);setUnread(d.unread);}}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[base,rev]);
+ async function read(id?:string){setBusy(true);setError('');try{await request(base+(id?'/'+id+'/read':'/read-all'),{method:id?'PATCH':'POST'});setRev(n=>n+1);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ return <section className="space-y-4"><header className="edp-dashboard-hero"><h2 className="text-3xl font-semibold">Notifications</h2><p className="mt-2">{unread} unread · Assignment and deadline alerts</p></header>{error&&<p role="alert">{error}</p>}<div className="flex flex-wrap gap-2"><button className="rounded border px-3 py-2" onClick={()=>setRev(n=>n+1)}>Refresh</button><button className="rounded border px-3 py-2" disabled={busy||!unread} onClick={()=>void read()}>Mark all read</button></div>{!data.length&&<p>No notifications yet.</p>}{data.map(n=><article key={n.id} className="edp-metric space-y-2"><h3 className="font-semibold">{n.title} {!n.read_at&&<span className="text-teal-700 text-xs">Unread</span>}</h3><p className="text-sm">{n.detail}</p><p className="text-xs text-slate-500">{new Date(n.created_at).toLocaleString()}</p><div className="flex gap-3"><button className="underline text-sm" onClick={()=>onNavigate(n.destination)}>Open workspace</button>{!n.read_at&&<button className="underline text-sm" disabled={busy} onClick={()=>void read(n.id)}>Mark read</button>}</div></article>)}<p className="text-xs text-slate-500">Alerts are generated when this inbox is opened or refreshed. No external email or scheduled background delivery.</p></section>;
+}

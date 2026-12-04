@@ -182,6 +182,22 @@ async function main(){
  assert.equal((await call(root+'/mentoring/plans/'+plan.data.id,{cookie:sme,method:'PATCH',body:{status:'completed',note:'Invalid self approval',revision:1}})).status,409);
  assert.equal((await call(root+'/mentoring/plans/'+plan.data.id,{cookie:sme,method:'PATCH',body:{status:'submitted',note:'Ten interviews completed',revision:1}})).status,200);
  assert.equal((await call(root+'/mentoring/plans/'+plan.data.id,{cookie:mentor,method:'PATCH',body:{status:'completed',note:'Evidence reviewed',revision:2}})).status,200);
+ const inbox=await call(root+'/notifications',{cookie:sme});assert.equal(inbox.status,200,JSON.stringify(inbox.data));assert.ok(inbox.data.data.some(n=>n.title==='Course assigned'));
+ const alert=inbox.data.data.find(n=>n.title==='Course assigned');assert.equal((await call(root+'/notifications/'+alert.id+'/read',{cookie:mentor,method:'PATCH',body:{}})).status,404);
+ assert.equal((await call(root+'/notifications/'+alert.id+'/read',{cookie:sme,method:'PATCH',body:{}})).status,200);
+ const second=await call(root+'/programmes',{cookie:admin,method:'POST',body:{name:'Second programme',budgetCents:10000}});assert.equal(second.status,201);
+ await pool.query('INSERT INTO enrolments(organisation_id,programme_id,beneficiary_id) VALUES($1,$2,$3)',[a,second.data.id,smeId]);
+ const otherEnrol=(await pool.query('SELECT id FROM enrolments WHERE programme_id=$1 AND beneficiary_id=$2',[second.data.id,smeId])).rows[0];
+ assert.notEqual((await call(root+'/enrolments/'+otherEnrol.id,{cookie:admin,method:'PATCH',body:{mentorId}})).status,200);
+ assert.equal((await call(root+'/tasks',{cookie:mentor,method:'POST',body:{enrolmentId:otherEnrol.id,assigneeId:smeId,title:'Forbidden second programme'}})).status,403);
+ assert.equal((await call(root+'/programme-centre',{cookie:mentor})).data.enrolments.some(e=>e.id===otherEnrol.id),false);
+ await pool.query("UPDATE provider_appointments SET starts_on=current_date-2,ends_on=current_date-1 WHERE id=$1",[appointment.data.id]);
+ assert.equal((await call(root+'/enrolments',{cookie:mentor})).data.data.length,0,'expired appointment hides enrolments');
+ assert.equal((await call(root+'/tasks',{cookie:mentor,method:'POST',body:{enrolmentId:enrol.id,assigneeId:smeId,title:'Expired task'}})).status,403);
+ await pool.query("UPDATE provider_appointments SET starts_on=current_date,ends_on='2099-01-01' WHERE id=$1",[appointment.data.id]);
+ assert.equal((await call(root+'/providers/appointments/'+appointment.data.id,{cookie:admin,method:'PATCH',body:{status:'closed'}})).status,200);
+ assert.equal((await call(root+'/enrolments',{cookie:mentor})).data.data.length,0,'closed appointment hides enrolments');
+ assert.equal((await call(root+'/tasks',{cookie:mentor,method:'POST',body:{enrolmentId:enrol.id,assigneeId:smeId,title:'Closed task'}})).status,403);
  console.log('Integration checks passed: login, MFA disabled, tenant isolation, publication, applications, maker-checker, idempotency, document quarantine, passport sharing, investor reporting, billing and privacy');
 }
 try{await main();}catch(err){console.error(err);process.exitCode=1;}finally{await pool.end();}

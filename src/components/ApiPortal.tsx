@@ -12,6 +12,7 @@ import { DocumentsPage } from './DocumentsPage';
 import { EnrolmentPages } from './EnrolmentPages';
 import { Overview } from './Overview';
 import { StaffForms } from './StaffForms';
+import { NotificationsPanel } from './NotificationsPanel';
 import { ProgrammeCentre } from './ProgrammeCentre';
 import { ProvidersPanel } from './ProvidersPanel';
 import { CourseDesignPanel } from './CourseDesignPanel';
@@ -40,11 +41,11 @@ type Task = { id: string; title: string; status: string; due_at: string | null; 
 type Application = { id: string; business_name: string; status: string };
 type MemberItem = {id:string;email:string;role:string;active:boolean};
 type View = 'investment' | 'institutional' | 'impact-report' | 'milestone-evidence' | 'growth-passport' | 'documents' | 'enrolments' | 'milestones' | 'overview' | 'programmes' | 'tasks' | 'applications' | 'members' | 'account' | 'sessions' | 'returns' | 'signoffs' | 'audit'
-  | 'investor-hub' | 'passports' | 'billing' | 'support' | 'onboarding' | 'incubation' | 'development' | 'ecosystem' | 'graduation' | 'learning' | 'curriculum' | 'enterprise' | 'advisory' | 'advanced' | 'regional' | 'mentoring' | 'collaboration' | 'course-design' | 'providers' | 'programme-centre';
-const pages: View[] = ['investment','institutional','impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit','investor-hub','passports','billing','support','onboarding','incubation','development','ecosystem','graduation','learning','curriculum','enterprise','advisory','advanced','regional','mentoring','collaboration','course-design','providers','programme-centre'];
-const moduleViews: View[] = ['investor-hub','passports','billing','support','onboarding','incubation','development','ecosystem','graduation','learning','curriculum','enterprise','advisory','advanced','regional','mentoring','collaboration','course-design','providers','programme-centre'];
+  | 'investor-hub' | 'passports' | 'billing' | 'support' | 'onboarding' | 'incubation' | 'development' | 'ecosystem' | 'graduation' | 'learning' | 'curriculum' | 'enterprise' | 'advisory' | 'advanced' | 'regional' | 'mentoring' | 'collaboration' | 'course-design' | 'providers' | 'programme-centre' | 'notifications';
+const pages: View[] = ['investment','institutional','impact-report','milestone-evidence','growth-passport','documents','enrolments','milestones','overview','programmes','tasks','applications','members','account','sessions','returns','signoffs','audit','investor-hub','passports','billing','support','onboarding','incubation','development','ecosystem','graduation','learning','curriculum','enterprise','advisory','advanced','regional','mentoring','collaboration','course-design','providers','programme-centre','notifications'];
+const moduleViews: View[] = ['investor-hub','passports','billing','support','onboarding','incubation','development','ecosystem','graduation','learning','curriculum','enterprise','advisory','advanced','regional','mentoring','collaboration','course-design','providers','programme-centre','notifications'];
 const navGroups: Array<{ label: string; views: View[] }> = [
-  { label: 'Workspace', views: ['overview', 'programme-centre', 'programmes', 'providers', 'mentoring', 'collaboration', 'incubation', 'course-design', 'curriculum', 'development', 'learning', 'graduation', 'tasks', 'applications', 'enrolments', 'milestones'] },
+  { label: 'Workspace', views: ['overview', 'notifications', 'programme-centre', 'programmes', 'providers', 'mentoring', 'collaboration', 'incubation', 'course-design', 'curriculum', 'development', 'learning', 'graduation', 'tasks', 'applications', 'enrolments', 'milestones'] },
   { label: 'Evidence & growth', views: ['documents', 'milestone-evidence', 'growth-passport', 'passports', 'returns', 'sessions', 'signoffs'] },
   { label: 'Funding & outcomes', views: ['investment', 'investor-hub', 'institutional', 'impact-report'] },
   { label: 'Enterprise', views: ['enterprise','advisory'] },
@@ -54,7 +55,7 @@ const navGroups: Array<{ label: string; views: View[] }> = [
   { label: 'Account', views: ['account'] }
 ];
 const viewLabels: Partial<Record<View, string>> = {
-  incubation: 'Incubation & development', development: 'Business development studio', ecosystem: 'Ecosystem & market access', graduation: 'Graduation & alumni', learning: 'Workshops & assessments', curriculum: 'Curriculum resources', enterprise: 'Enterprise operations', advisory: 'Advisory & funding', advanced: 'Resources & innovation', regional: 'Regional intelligence', mentoring: 'Service provider & entrepreneur management', collaboration: 'Community & calendar', 'course-design': 'Course library & design', providers:'Service provider appointments','programme-centre':'Programme command centre',
+  incubation: 'Incubation & development', development: 'Business development studio', ecosystem: 'Ecosystem & market access', graduation: 'Graduation & alumni', learning: 'Workshops & assessments', curriculum: 'Curriculum resources', enterprise: 'Enterprise operations', advisory: 'Advisory & funding', advanced: 'Resources & innovation', regional: 'Regional intelligence', mentoring: 'Service provider & entrepreneur management', collaboration: 'Community & calendar', 'course-design': 'Course library & design', providers:'Service provider appointments','programme-centre':'Programme command centre',notifications:'Notifications',
   'investor-hub': 'Due-diligence hub', passports: 'Passport sharing', billing: 'Billing & branding',
   support: 'Support', onboarding: 'Onboarding', 'growth-passport': 'Growth Passport',
   'milestone-evidence': 'Milestone evidence', 'impact-report': 'Impact report'
@@ -127,7 +128,7 @@ export function ApiPortal() {
   const active=memberships.find(m=>m.id===tenant);
   const admin=active?.role==='owner'||active?.role==='admin';
   const staff=admin||active?.role==='mentor';
-  const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['programme-centre' as View,'course-design' as View,'collaboration' as View,'mentoring' as View,'regional' as View,'curriculum' as View,'learning' as View,'graduation' as View,'development' as View,'incubation' as View,'enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account','support','onboarding',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['providers' as View,'signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View,'investor-hub' as View,'billing' as View]:[]),...(admin||active?.role==='beneficiary'?['passports' as View,'ecosystem' as View,'enterprise' as View,'advisory' as View,'advanced' as View]:[])];
+  const allowedViews:View[]= active?.role==='investor'?['investment','account']:active?.role==='government'?['institutional','account']:[...(staff||active?.role==='beneficiary'?['notifications' as View,'programme-centre' as View,'course-design' as View,'collaboration' as View,'mentoring' as View,'regional' as View,'curriculum' as View,'learning' as View,'graduation' as View,'development' as View,'incubation' as View,'enrolments' as View,'milestones' as View,'growth-passport' as View,'milestone-evidence' as View]:[]),'overview','programmes','tasks','sessions','returns','documents','account','support','onboarding',...(admin||active?.role==='beneficiary'?['investment' as View]:[]),...(admin?['institutional' as View]:[]),...(admin||active?.role==='beneficiary'?['applications' as View]:[]),...(staff?['providers' as View,'signoffs' as View]:[]),...(admin?['members' as View,'audit' as View,'impact-report' as View,'investor-hub' as View,'billing' as View]:[]),...(admin||active?.role==='beneficiary'?['passports' as View,'ecosystem' as View,'enterprise' as View,'advisory' as View,'advanced' as View]:[])];
   const forbidden=!!tenant&&!allowedViews.includes(view);
   const home:View=active?.role==='investor'?'investment':active?.role==='government'?'institutional':'overview';
   useEffect(()=>{if(tenant&&view==='overview'&&home!=='overview'){setView(home);window.history.replaceState(null,'','/app/'+home);}},[tenant,view,home]);
@@ -322,7 +323,7 @@ export function ApiPortal() {
       <button type="button" className="md:hidden w-full rounded-xl border p-3 text-left flex items-center gap-2" aria-expanded={navOpen} aria-controls="workspace-navigation" onClick={()=>setNavOpen(v=>!v)}><MenuIcon size={18}/>{navOpen?'Close workspace menu':'Open workspace menu'} · {t(viewLabels[view]||view)}</button>
       {(tenant||view==='account')&&<nav id="workspace-navigation" aria-label="Portal pages" className={`${navOpen?'flex':'hidden'} md:flex flex-col gap-4 pb-1`}>
         <label className="block text-xs"><span className="flex items-center gap-2"><SearchIcon size={14}/> Find a page</span><input className="mt-1 w-full rounded border p-2 text-sm" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Search workspace…"/></label>
-        {navGroups.map(group=>{
+        {(active?.role==='mentor'?([{label:'My work',views:['overview','notifications','programme-centre','providers','enrolments','mentoring','tasks','milestones']},{label:'Learning & mentoring',views:['incubation','course-design','curriculum','learning','development','graduation','sessions','collaboration']},{label:'Evidence & reporting',views:['documents','milestone-evidence','growth-passport','returns','signoffs','regional','programmes']},{label:'Account',views:['support','onboarding','account']}] as typeof navGroups):active?.role==='beneficiary'?([{label:'My journey',views:['overview','notifications','programme-centre','enrolments','mentoring','tasks','milestones','applications','programmes']},{label:'Learning & support',views:['incubation','course-design','curriculum','learning','graduation','sessions','collaboration']},{label:'My business',views:['development','enterprise','advisory','documents','milestone-evidence','growth-passport','passports','returns','investment','ecosystem','advanced','regional']},{label:'Account',views:['support','onboarding','account']}] as typeof navGroups):navGroups).map(group=>{
           const views=(tenant?group.views.filter(v=>allowedViews.includes(v)):group.views.filter(v=>v==='account')).filter(v=>(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase())||t(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase()));
           if(!views.length)return null;
           const Icon=groupIcons[group.label]||LayoutDashboardIcon;
@@ -355,6 +356,7 @@ export function ApiPortal() {
       {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<>
       <section className="edp-workspace bg-white border rounded-2xl p-4 md:p-6 space-y-4 min-w-0" key={`${tenant}:${view}:${view==='account'?0:refresh}`}>
         {moduleViews.includes(view)?<>
+        {view==='notifications'&&<NotificationsPanel key={tenant} tenant={tenant} onNavigate={navigate}/>}
         {view==='programme-centre'&&<ProgrammeCentre key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'} onNavigate={navigate}/>}
         {view==='providers'&&<ProvidersPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='course-design'&&<CourseDesignPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
