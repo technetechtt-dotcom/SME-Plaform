@@ -29,7 +29,7 @@ export async function providerRoutes(app){
  }));
  app.patch(root+'/appointments/:id',{preHandler:member},async(r,reply)=>tx(r,async c=>{
  const d=z.object({status:z.enum(['accepted','declined','closed'])}).parse(r.body);
- const row=(await c.query("UPDATE provider_appointments SET status=$3 WHERE organisation_id=$1 AND id=$2 AND (($4::boolean AND $3='closed' AND status IN ('offered','accepted')) OR (NOT $4::boolean AND provider_id=$5 AND status='offered' AND $3 IN ('accepted','declined') AND ends_on>=current_date)) RETURNING *",[r.tenant.id,uuid.parse(r.params.id),d.status,isAdmin(r),r.user.id])).rows[0];if(!row)return reply.code(409).send({error:'Appointment unavailable or invalid transition'});await audit(c,r,'provider.appointment_'+d.status,row.id);return row;
+ const row=(await c.query("UPDATE provider_appointments SET status=$3 WHERE organisation_id=$1 AND id=$2 AND (($4::boolean AND $3='closed' AND status IN ('offered','accepted')) OR (NOT $4::boolean AND provider_id=$5 AND status='offered' AND $3 IN ('accepted','declined') AND ends_on>=current_date)) RETURNING *",[r.tenant.id,uuid.parse(r.params.id),d.status,isAdmin(r),r.user.id])).rows[0];if(!row)return reply.code(409).send({error:'Appointment unavailable or invalid transition'});if(d.status==='closed')await c.query('UPDATE enrolments SET mentor_id=NULL WHERE organisation_id=$1 AND programme_id=$2 AND mentor_id=$3',[r.tenant.id,row.programme_id,row.provider_id]);await audit(c,r,'provider.appointment_'+d.status,row.id);return row;
  }));
  app.post(root+'/claims',{preHandler:mentor},async(r,reply)=>tx(r,async c=>{
  const d=z.object({appointmentId:uuid,invoiceReference:title,evidence:note,amountCents:cents.positive()}).parse(r.body);

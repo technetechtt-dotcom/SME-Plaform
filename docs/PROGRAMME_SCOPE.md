@@ -1,0 +1,3 @@
+# Programme scope
+
+Active accepted appointments required for new enrolment assignments. Provider enrolment SELECT policy checks current appointment dates and archived programme status; closing appointment clears linked mentor assignments. New task and session writes resolve one enrolment; uniquely attributable legacy records backfilled, ambiguous records retained for administrator reconciliation. New legacy role invitations and assignments disabled; existing restricted legacy memberships retained. Further audit needed for endpoints that do not join enrolments (including historical conversations, signoffs, documents and calendar slots). No production migration or live test claimed.

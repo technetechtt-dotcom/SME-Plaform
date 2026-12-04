@@ -63,8 +63,15 @@ async function main(){
  const root='/organisations/'+a;
  const enrol=(await call(root+'/enrolments',{cookie:admin})).data.data[0];
  assert.equal((await call(root+'/tasks',{cookie:mentor,method:'POST',body:{assigneeId:smeId,title:'Denied task'}})).status,403);
+ assert.notEqual((await call(root+'/enrolments/'+enrol.id,{cookie:admin,method:'PATCH',body:{mentorId}})).status,200,'unappointed provider rejected');
+ assert.equal((await call(root+'/providers/profile',{cookie:mentor,method:'POST',body:{providerType:'individual',displayName:'Integration provider',qualifications:'Test qualifications',expertise:'Test expertise'}})).status,200);
+ assert.equal((await call(root+'/providers/profiles/'+mentorId,{cookie:admin,method:'PATCH',body:{verification:'verified',note:'Reviewed fixture',revision:1}})).status,200);
+ const today=(await pool.query('SELECT current_date::text AS d')).rows[0].d;
+ const appointment=await call(root+'/providers/appointments',{cookie:admin,method:'POST',body:{programmeId:id,providerId:mentorId,scope:'Test mentoring',deliverables:'Test reports',startsOn:today,endsOn:'2099-01-01',feeCents:50000}});
+ assert.equal(appointment.status,201,JSON.stringify(appointment.data));
+ assert.equal((await call(root+'/providers/appointments/'+appointment.data.id,{cookie:mentor,method:'PATCH',body:{status:'accepted'}})).status,200);
  assert.equal((await call(root+'/enrolments/'+enrol.id,{cookie:admin,method:'PATCH',body:{mentorId}})).status,200);
- const task=await call(root+'/tasks',{cookie:mentor,method:'POST',body:{assigneeId:smeId,title:'Verified task'}});
+ const task=await call(root+'/tasks',{cookie:mentor,method:'POST',body:{enrolmentId:enrol.id,assigneeId:smeId,title:'Verified task'}});
  assert.equal(task.status,201,JSON.stringify(task.data));
  assert.equal((await call(root+'/overview',{cookie:mentor})).data.metrics.open_tasks,'1');
  const taskPath=root+'/tasks/'+task.data.id;
@@ -72,7 +79,7 @@ async function main(){
  assert.equal((await call(taskPath,{cookie:sme,method:'PATCH',body:{status:'submitted',note:'Evidence provided'}})).status,200);
  assert.equal((await call(taskPath,{cookie:mentor,method:'PATCH',body:{status:'returned'}})).status,400);
  assert.equal((await call(taskPath,{cookie:mentor,method:'PATCH',body:{status:'completed',note:'Reviewed'}})).status,200);
- const session=await call(root+'/sessions',{cookie:mentor,method:'POST',body:{mentorId,beneficiaryId:smeId,startsAt:new Date().toISOString()}});
+ const session=await call(root+'/sessions',{cookie:mentor,method:'POST',body:{enrolmentId:enrol.id,mentorId,beneficiaryId:smeId,startsAt:new Date().toISOString()}});
  assert.equal(session.status,201,JSON.stringify(session.data));
  assert.equal((await call(root+'/sessions/'+session.data.id,{cookie:mentor,method:'PATCH',body:{status:'completed'}})).status,200);
  const observation=await call(root+'/growth-observations',{cookie:sme,method:'POST',body:{enrolmentId:enrol.id,period:'2026-01-01',kind:'baseline',revenueCents:10000,expensesCents:5000,employees:2}});

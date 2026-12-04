@@ -9,11 +9,13 @@ const { Pool } = pg;
 // edp_tenant role (see migrations 007+) for database-enforced isolation.
 const scope = new AsyncLocalStorage();
 export function tenantContext(fn) { return scope.run({}, fn); }
-export function bindTenant(id) {
+export function bindTenant(id,userId,role) {
   const state = scope.getStore();
   if (!state) throw Error('Missing tenant context');
   if (state.id && state.id !== id) throw Error('Tenant context cannot change');
   state.id = id;
+  state.userId=userId;
+  state.role=role;
 }
 
 function createPool(connectionString, label) {
@@ -50,7 +52,7 @@ async function restrict(client) {
   const id = scope.getStore()?.id;
   if (id) {
     await client.query('SET LOCAL ROLE edp_tenant');
-    await client.query("SELECT set_config('edp.tenant_id', $1, true)", [id]);
+    await client.query("SELECT set_config('edp.tenant_id', $1, true),set_config('app.organisation_id',$1,true),set_config('app.user_id',$2,true),set_config('app.actor_role',$3,true)", [id,scope.getStore()?.userId||'',scope.getStore()?.role||'']);
   }
 }
 

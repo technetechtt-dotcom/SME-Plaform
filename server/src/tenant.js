@@ -26,8 +26,8 @@ export async function tenantRoutes(app) {
     const {rows:[metrics]}=await pool.query(`SELECT
       (SELECT count(*) FROM programmes WHERE organisation_id=$1 AND ($3::boolean OR status='published')) AS programmes,
       (SELECT count(*) FROM applications WHERE organisation_id=$1 AND ($3::boolean OR applicant_id=$2) AND status='enrolled') AS enrolled,
-      (SELECT count(*) FROM tasks WHERE organisation_id=$1 AND ($3::boolean OR assignee_id=$2 OR ($4='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$2 AND e.beneficiary_id=tasks.assignee_id))) AND status IN ('assigned','returned')) AS open_tasks,
-      (SELECT count(*) FROM tasks WHERE organisation_id=$1 AND ($3::boolean OR assignee_id=$2 OR ($4='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$2 AND e.beneficiary_id=tasks.assignee_id))) AND status='completed') AS completed_tasks,
+      (SELECT count(*) FROM tasks WHERE organisation_id=$1 AND ($3::boolean OR assignee_id=$2 OR ($4='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$2 AND e.id=tasks.enrolment_id AND e.beneficiary_id=tasks.assignee_id))) AND status IN ('assigned','returned')) AS open_tasks,
+      (SELECT count(*) FROM tasks WHERE organisation_id=$1 AND ($3::boolean OR assignee_id=$2 OR ($4='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$2 AND e.id=tasks.enrolment_id AND e.beneficiary_id=tasks.assignee_id))) AND status='completed') AS completed_tasks,
       (SELECT count(*) FROM mentor_sessions WHERE organisation_id=$1 AND ($3::boolean OR mentor_id=$2 OR beneficiary_id=$2)) AS sessions,
       (SELECT count(*) FROM monthly_returns WHERE organisation_id=$1 AND ($3::boolean OR user_id=$2)) AS returns,
       (SELECT COALESCE(sum(budget_cents),0) FROM programmes WHERE organisation_id=$1 AND $3::boolean) AS budget_cents,
@@ -46,7 +46,7 @@ export async function tenantRoutes(app) {
     return {data:rows,page:q.page,limit:q.limit};
   });
   app.patch('/organisations/:orgId/users/:userId',{preHandler:allow('owner')},async(request,reply)=>{
-    const body=z.object({role:z.enum(['admin','mentor','beneficiary','viewer','investor','government']).optional(),active:z.boolean().optional()})
+    const body=z.object({role:z.enum(['admin','mentor','beneficiary','viewer']).optional(),active:z.boolean().optional()})
       .refine(x=>x.role!==undefined||x.active!==undefined).parse(request.body);
     const id=uuid.parse(request.params.userId);
     const result=await transaction(async client=>{
@@ -60,7 +60,7 @@ export async function tenantRoutes(app) {
     return {ok:true};
   });
   app.post('/organisations/:orgId/invitations',{preHandler:requireAdmin},async(request,reply)=>{
-    const input=z.object({email:z.email().max(254),role:z.enum(['admin','mentor','beneficiary','viewer','investor','government'])}).parse(request.body);
+    const input=z.object({email:z.email().max(254),role:z.enum(['admin','mentor','beneficiary','viewer'])}).parse(request.body);
     const raw=token(),email=normaliseEmail(input.email);
     await pool.query('INSERT INTO invitations(organisation_id,email,role,token_hash,expires_at,invited_by) VALUES($1,$2,$3,$4,$5,$6)',
       [request.tenant.id,email,input.role,digest(raw),newTokenExpiry(60*24*7),request.user.id]);
@@ -89,7 +89,7 @@ export async function tenantRoutes(app) {
   app.patch('/organisations/:orgId/enrolments/:id',{preHandler:requireAdmin},async(request,reply)=>{
     const {mentorId}=z.object({mentorId:uuid.nullable()}).parse(request.body);
     const result=await transaction(async client=>{
-      if(mentorId){const {rows}=await client.query("SELECT 1 FROM memberships WHERE organisation_id=$1 AND user_id=$2 AND active AND role='mentor'",[request.tenant.id,mentorId]);if(!rows.length)return null;}
+      if(mentorId){const {rows}=await client.query("SELECT 1 FROM memberships m JOIN provider_appointments a ON a.organisation_id=m.organisation_id AND a.provider_id=m.user_id JOIN enrolments e ON e.organisation_id=a.organisation_id AND e.programme_id=a.programme_id JOIN programmes p ON p.id=e.programme_id AND p.organisation_id=e.organisation_id WHERE m.organisation_id=$1 AND m.user_id=$2 AND m.active AND m.role='mentor' AND e.id=$3 AND a.status='accepted' AND current_date BETWEEN a.starts_on AND a.ends_on AND p.status<>'archived' FOR SHARE OF a",[request.tenant.id,mentorId,uuid.parse(request.params.id)]);if(!rows.length)return null;}
       const {rows}=await client.query('UPDATE enrolments SET mentor_id=$3 WHERE organisation_id=$1 AND id=$2 RETURNING *',[request.tenant.id,uuid.parse(request.params.id),mentorId]);
       if(rows[0])await audit(client,request,'enrolment.mentor_assigned','enrolment',rows[0].id,{mentorId});return rows[0];
     });
@@ -112,8 +112,8 @@ export async function tenantRoutes(app) {
   });
   app.get('/organisations/:orgId/programmes',{preHandler:requireTenant},async request=>{
     const q=paging(request);
-    const {rows}=await pool.query(`SELECT * FROM programmes WHERE organisation_id=$1 AND name ILIKE $2 AND ($5::boolean OR status='published') ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
-      [request.tenant.id,'%'+q.search+'%',q.limit,q.offset,['owner','admin','mentor'].includes(request.tenant.role)]);
+    const {rows}=await pool.query(`SELECT * FROM programmes WHERE organisation_id=$1 AND name ILIKE $2 AND ($5::boolean OR ($6='mentor' AND EXISTS(SELECT 1 FROM provider_appointments a WHERE a.organisation_id=programmes.organisation_id AND a.programme_id=programmes.id AND a.provider_id=$7 AND a.status='accepted' AND current_date BETWEEN a.starts_on AND a.ends_on) AND status<>'archived') OR ($6<>'mentor' AND status='published')) ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
+      [request.tenant.id,'%'+q.search+'%',q.limit,q.offset,['owner','admin'].includes(request.tenant.role),request.tenant.role,request.user.id]);
     return {data:rows.map(row=>['owner','admin'].includes(request.tenant.role)?row:(({budget_cents:_budget,...rest})=>rest)(row)),page:q.page,limit:q.limit};
   });
   app.post('/organisations/:orgId/programmes',{preHandler:requireAdmin},async(request,reply)=>{
@@ -185,17 +185,18 @@ export async function tenantRoutes(app) {
   app.get('/organisations/:orgId/tasks',{preHandler:requireTenant},async request=>{
     const q=paging(request);
     const staff=['owner','admin'].includes(request.tenant.role);
-    const {rows}=await pool.query(`SELECT * FROM tasks WHERE organisation_id=$1 AND ($2::boolean OR assignee_id=$3 OR ($7='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$3 AND e.beneficiary_id=tasks.assignee_id)))
+    const {rows}=await pool.query(`SELECT * FROM tasks WHERE organisation_id=$1 AND ($2::boolean OR assignee_id=$3 OR ($7='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$3 AND e.id=tasks.enrolment_id AND e.beneficiary_id=tasks.assignee_id)))
       AND title ILIKE $4 ORDER BY created_at DESC LIMIT $5 OFFSET $6`,
       [request.tenant.id,staff,request.user.id,'%'+q.search+'%',q.limit,q.offset,request.tenant.role]);
     return {data:rows,page:q.page,limit:q.limit};
   });
   app.post('/organisations/:orgId/tasks',{preHandler:requireStaff},async(request,reply)=>{
-    const data=z.object({assigneeId:uuid,title:nonempty,description:z.string().max(10000).default(''),dueAt:z.iso.datetime().optional()}).parse(request.body);
+    const data=z.object({assigneeId:uuid,enrolmentId:uuid.optional(),title:nonempty,description:z.string().max(10000).default(''),dueAt:z.iso.datetime().optional()}).parse(request.body);
     const result=await transaction(async client=>{
-      if(request.tenant.role==='mentor'){const {rows}=await client.query('SELECT id FROM enrolments WHERE organisation_id=$1 AND mentor_id=$2 AND beneficiary_id=$3 FOR SHARE',[request.tenant.id,request.user.id,data.assigneeId]);if(!rows.length)return {error:'Beneficiary is not assigned to you',code:403};}
-      const {rows}=await client.query(`INSERT INTO tasks(organisation_id,assignee_id,title,description,due_at)
-      SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM memberships WHERE organisation_id=$1 AND user_id=$2 AND active AND role='beneficiary') RETURNING *`,[request.tenant.id,data.assigneeId,data.title,data.description,data.dueAt??null]);
+      const scope=await client.query('SELECT id FROM enrolments WHERE organisation_id=$1 AND beneficiary_id=$2 AND ($3::uuid IS NULL OR id=$3) AND ($4::boolean OR mentor_id=$5) FOR SHARE',[request.tenant.id,data.assigneeId,data.enrolmentId??null,['owner','admin'].includes(request.tenant.role),request.user.id]);
+      if(scope.rowCount!==1)return {error:'Select a single authorised programme enrolment',code:403};
+      const {rows}=await client.query(`INSERT INTO tasks(organisation_id,assignee_id,title,description,due_at,enrolment_id)
+      SELECT $1,$2,$3,$4,$5,$6 WHERE EXISTS(SELECT 1 FROM memberships WHERE organisation_id=$1 AND user_id=$2 AND active AND role='beneficiary') RETURNING *`,[request.tenant.id,data.assigneeId,data.title,data.description,data.dueAt??null,scope.rows[0].id]);
       if(!rows[0])return {error:'Assignee is not an active member',code:400};
       await audit(client,request,'task.created','task',rows[0].id);return rows[0];
     });
@@ -208,7 +209,7 @@ export async function tenantRoutes(app) {
     if(!allowed.includes(data.status))return reply.code(403).send({error:'Status transition forbidden'});
     if(['submitted','returned'].includes(data.status)&&!data.note?.trim())return reply.code(400).send({error:'Evidence or return reason is required'});
     const result=await transaction(async client=>{const {rows}=await client.query(`UPDATE tasks SET status=$3,evidence_note=CASE WHEN $3='submitted' THEN COALESCE($7,evidence_note) ELSE evidence_note END,review_note=CASE WHEN $3 IN ('returned','completed') THEN COALESCE($7,review_note) ELSE review_note END WHERE id=$1 AND organisation_id=$2
-      AND ($4::boolean OR assignee_id=$5 OR ($6='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$5 AND e.beneficiary_id=tasks.assignee_id))) AND (($3='submitted' AND status IN ('assigned','returned')) OR ($3 IN ('returned','completed') AND status='submitted') OR ($3='assigned' AND status='returned')) RETURNING *`,[uuid.parse(request.params.id),request.tenant.id,data.status,['owner','admin'].includes(request.tenant.role),request.user.id,request.tenant.role,data.note??null]);
+      AND ($4::boolean OR assignee_id=$5 OR ($6='mentor' AND EXISTS(SELECT 1 FROM enrolments e WHERE e.organisation_id=tasks.organisation_id AND e.mentor_id=$5 AND e.id=tasks.enrolment_id AND e.beneficiary_id=tasks.assignee_id))) AND (($3='submitted' AND status IN ('assigned','returned')) OR ($3 IN ('returned','completed') AND status='submitted') OR ($3='assigned' AND status='returned')) RETURNING *`,[uuid.parse(request.params.id),request.tenant.id,data.status,['owner','admin'].includes(request.tenant.role),request.user.id,request.tenant.role,data.note??null]);
       if(rows[0])await audit(client,request,'task.'+data.status,'task',rows[0].id);return rows[0];});
     if(!result)return reply.code(404).send({error:'Task not found or invalid transition'});
     return result;
@@ -216,16 +217,17 @@ export async function tenantRoutes(app) {
   app.get('/organisations/:orgId/sessions',{preHandler:requireTenant},async request=>{
     const staff=['owner','admin'].includes(request.tenant.role);
     const {rows}=await pool.query(`SELECT * FROM mentor_sessions WHERE organisation_id=$1
-      AND ($2::boolean OR mentor_id=$3 OR beneficiary_id=$3) ORDER BY starts_at DESC LIMIT 100`,
+      AND ($2::boolean OR beneficiary_id=$3 OR (mentor_id=$3 AND EXISTS(SELECT 1 FROM enrolments e WHERE e.id=mentor_sessions.enrolment_id AND e.mentor_id=$3))) ORDER BY starts_at DESC LIMIT 100`,
       [request.tenant.id,staff,request.user.id]);
     return {data:rows};
   });
   app.post('/organisations/:orgId/sessions',{preHandler:requireStaff},async(request,reply)=>{
-    const data=z.object({mentorId:uuid,beneficiaryId:uuid,startsAt:z.iso.datetime(),notes:z.string().max(10000).default('')}).parse(request.body);
+    const data=z.object({mentorId:uuid,beneficiaryId:uuid,enrolmentId:uuid.optional(),startsAt:z.iso.datetime(),notes:z.string().max(10000).default('')}).parse(request.body);
     const result=await transaction(async client=>{
-      if(request.tenant.role==='mentor'){const {rows}=await client.query('SELECT id FROM enrolments WHERE organisation_id=$1 AND mentor_id=$2 AND beneficiary_id=$3 FOR SHARE',[request.tenant.id,request.user.id,data.beneficiaryId]);if(data.mentorId!==request.user.id||!rows.length)return {error:'Session must involve your assigned beneficiary',code:403};}
-      const {rows}=await client.query(`INSERT INTO mentor_sessions(organisation_id,mentor_id,beneficiary_id,starts_at,notes)
-      SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM memberships WHERE organisation_id=$1 AND user_id=$2 AND active AND role='mentor') AND EXISTS(SELECT 1 FROM memberships WHERE organisation_id=$1 AND user_id=$3 AND active AND role='beneficiary') RETURNING *`,[request.tenant.id,data.mentorId,data.beneficiaryId,data.startsAt,data.notes]);
+      const scope=await client.query('SELECT e.id FROM enrolments e JOIN provider_appointments a ON a.organisation_id=e.organisation_id AND a.programme_id=e.programme_id AND a.provider_id=e.mentor_id WHERE e.organisation_id=$1 AND e.beneficiary_id=$2 AND e.mentor_id=$3 AND ($4::uuid IS NULL OR e.id=$4) AND a.status=\'accepted\' AND current_date BETWEEN a.starts_on AND a.ends_on AND $5::timestamptz::date BETWEEN a.starts_on AND a.ends_on FOR SHARE OF e,a',[request.tenant.id,data.beneficiaryId,data.mentorId,data.enrolmentId??null,data.startsAt]);
+      if(scope.rowCount!==1||(request.tenant.role==='mentor'&&data.mentorId!==request.user.id))return {error:'Select a single authorised programme enrolment with an active appointment',code:403};
+      const {rows}=await client.query(`INSERT INTO mentor_sessions(organisation_id,mentor_id,beneficiary_id,starts_at,notes,enrolment_id)
+      SELECT $1,$2,$3,$4,$5,$6 WHERE EXISTS(SELECT 1 FROM memberships WHERE organisation_id=$1 AND user_id=$2 AND active AND role='mentor') AND EXISTS(SELECT 1 FROM memberships WHERE organisation_id=$1 AND user_id=$3 AND active AND role='beneficiary') RETURNING *`,[request.tenant.id,data.mentorId,data.beneficiaryId,data.startsAt,data.notes,scope.rows[0].id]);
       if(!rows[0])return {error:'Session participants must belong to the organisation',code:400};
       await audit(client,request,'session.created','session',rows[0].id);return rows[0];
     });
@@ -233,7 +235,7 @@ export async function tenantRoutes(app) {
   });
   app.patch('/organisations/:orgId/sessions/:id',{preHandler:requireStaff},async(request,reply)=>{
     const d=z.object({status:z.enum(['completed','cancelled']),notes:z.string().max(10000).optional()}).parse(request.body);
-    const row=await transaction(async client=>{const {rows}=await client.query(`UPDATE mentor_sessions SET status=$3,notes=COALESCE($4,notes) WHERE organisation_id=$1 AND id=$2 AND status='planned' AND ($5::boolean OR mentor_id=$6) RETURNING *`,[request.tenant.id,uuid.parse(request.params.id),d.status,d.notes??null,['owner','admin'].includes(request.tenant.role),request.user.id]);if(rows[0])await audit(client,request,'session.'+d.status,'session',rows[0].id);return rows[0];});if(!row)return reply.code(404).send({error:'Planned session not found'});return row;
+    const row=await transaction(async client=>{const {rows}=await client.query(`UPDATE mentor_sessions SET status=$3,notes=COALESCE($4,notes) WHERE organisation_id=$1 AND id=$2 AND status='planned' AND ($5::boolean OR (mentor_id=$6 AND EXISTS(SELECT 1 FROM enrolments e WHERE e.id=mentor_sessions.enrolment_id AND e.mentor_id=$6))) RETURNING *`,[request.tenant.id,uuid.parse(request.params.id),d.status,d.notes??null,['owner','admin'].includes(request.tenant.role),request.user.id]);if(rows[0])await audit(client,request,'session.'+d.status,'session',rows[0].id);return rows[0];});if(!row)return reply.code(404).send({error:'Planned session not found'});return row;
   });
   app.get('/organisations/:orgId/returns',{preHandler:requireTenant},async request=>{
     const staff=['owner','admin'].includes(request.tenant.role);

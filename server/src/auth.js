@@ -33,7 +33,7 @@ async function resolveTenant(request, reply) {
    WHERE m.organisation_id=$1 AND m.user_id=$2 AND m.active=true`, [request.params.orgId,request.user.id]);
   if (!rows[0] || rows[0].status!=='active') return reply.code(403).send({ error: 'Access denied' });
   request.tenant = { id: request.params.orgId, role: rows[0].role };
-  bindTenant(request.tenant.id);
+  bindTenant(request.tenant.id,request.user.id,request.tenant.role);
   // Mandatory MFA (only while MFA_ENABLED=true; MFA is currently off):
   // owners and admins must be enrolled before any tenant access. Enrolment
   // itself happens through /auth/mfa/* (session-only), and enrolled users
