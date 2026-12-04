@@ -6,7 +6,7 @@ import { sendLink } from './email.js';
 const email = z.email().max(254);
 const password = z.string().min(12).max(128);
 const credentials = z.object({ email, password });
-const orgInput = credentials.extend({ organisationName: z.string().trim().min(2).max(200), slug: z.string().regex(/^[a-z0-9-]{3,80}$/) });
+const orgInput = credentials.extend({ organisationName: z.string().trim().min(2).max(200), slug: z.string().regex(/^[a-z0-9-]{3,80}$/), institutionType:z.enum(['government','municipality','venture_capital','funder','corporate','enterprise_development','incubator','university','ngo','other']).default('enterprise_development') });
 async function issueSession(reply, userId) {
   const raw = token();
   await pool.query('INSERT INTO sessions(user_id,token_hash,expires_at) VALUES ($1,$2,$3)', [userId, digest(raw), new Date(Date.now() + sessionDays * 86400000)]);
@@ -65,7 +65,7 @@ export async function authRoutes(app) {
     const raw = token(), mail = normaliseEmail(data.email);
     const result = await transaction(async client => {
       const hash = await hashPassword(data.password);
-      const org = await client.query('INSERT INTO organisations(name,slug) VALUES($1,$2) RETURNING id',[data.organisationName,data.slug]);
+      const org = await client.query('INSERT INTO organisations(name,slug,institution_type) VALUES($1,$2,$3) RETURNING id',[data.organisationName,data.slug,data.institutionType]);
       const user = await client.query('INSERT INTO users(email,password_hash) VALUES($1,$2) RETURNING id',[mail,hash]);
       await client.query('INSERT INTO memberships(organisation_id,user_id,role) VALUES($1,$2,$3)',[org.rows[0].id,user.rows[0].id,'owner']);
       await client.query('INSERT INTO auth_tokens(user_id,purpose,token_hash,expires_at) VALUES($1,$2,$3,$4)',[user.rows[0].id,'verify',digest(raw),newTokenExpiry(60*24)]);
