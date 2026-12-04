@@ -6,7 +6,7 @@ test.describe('public marketing website', () => {
   test('home page presents the product and sign-in path', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('marketing-home')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Grow SMEs\. Prove it to investors\./ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Build stronger businesses\. Demonstrate measurable progress\./ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/app/overview');
   });
 
@@ -94,6 +94,41 @@ test.describe('authenticated portal', () => {
     await page.goto('/app/overview');
     await expect(page.getByTestId('mfa-gate')).toHaveCount(0);
     await expect(page.getByText('No active organisation. Contact the platform administrator.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  });
+
+  test('a stale view from another role returns to the role home instead of Access denied', async ({ page }) => {
+    await page.route('**/api/platform-admin/me', route => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ isPlatformAdmin: false })
+    }));
+    await page.route('**/api/auth/me', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        user: { id: '33333333-3333-4333-8333-333333333333', email: 'mentor@example.com' },
+        memberships: [{ id: ORG_ID, name: 'Acme ESD', status: 'active', role: 'mentor' }],
+        mfa: { required: false, enrolled: false, verified: true, setupRequired: false }
+      })
+    }));
+    await page.route(`**/api/organisations/${ORG_ID}/branding`, route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ id: ORG_ID, name: 'Acme ESD', brand_name: 'Acme ESD', primary_color: '#14532d', accent_color: '#2563eb' })
+    }));
+    await page.route(`**/api/organisations/${ORG_ID}/overview`, route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        role: 'mentor',
+        metrics: { programmes: '1', enrolled: '2', open_tasks: '1', completed_tasks: '3', sessions: '2', returns: '1', budget_cents: '100000', approved_cents: '50000' }
+      })
+    }));
+    await page.route(`**/api/organisations/${ORG_ID}/programmes`, route => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] })
+    }));
+
+    // Mentors may not open the government-only institutional view: arriving
+    // there (e.g. a tab left over from a previous account) must bounce home.
+    await page.goto('/app/institutional');
+    await expect(page).toHaveURL(/\/app\/overview$/);
+    await expect(page.getByText('Access denied.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   });
 

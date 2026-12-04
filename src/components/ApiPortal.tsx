@@ -125,6 +125,13 @@ export function ApiPortal() {
   const forbidden=!!tenant&&!allowedViews.includes(view);
   const home:View=active?.role==='investor'?'investment':active?.role==='government'?'institutional':'overview';
   useEffect(()=>{if(tenant&&view==='overview'&&home!=='overview'){setView(home);window.history.replaceState(null,'','/app/'+home);}},[tenant,view,home]);
+  // If the active role cannot see the current view — e.g. the tab was left on
+  // another role's page across a sign-out/sign-in or organisation switch —
+  // return to the role home instead of stranding the user on "Access denied".
+  useEffect(()=>{
+    if(active&&!routeMissing&&!showPlatformAdmin&&!allowedViews.includes(view))navigate(home);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[active,view,routeMissing,showPlatformAdmin]);
   const readUser=useCallback(async()=>{
     try {
       const result=await request<{user:User;memberships:Member[]}>('/auth/me');
