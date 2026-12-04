@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {readLocale,saveLocale,translate,type Locale} from '../lib/locale';
 import { LogOutIcon, RefreshCwIcon } from 'lucide-react';
+import { MfaSettings } from './MfaSettings';
 import { PlatformAdminPanel } from './PlatformAdminPanel';
 import { InviteMember, ApplyToProgramme } from './OrganisationActions';
 import { StakeholderPage } from './StakeholderPage';
@@ -57,7 +58,7 @@ const viewLabels: Partial<Record<View, string>> = {
   'milestone-evidence': 'Milestone evidence', 'impact-report': 'Impact report'
 };
 function pageFromUrl(): View | null {
-  const p=window.location.pathname;
+  const p=window.location.pathname.replace(/\/+$/,'')||'/';
   if(p==='/'||p==='/app'||p==='/app/')return 'overview';
   if(!p.startsWith('/app/'))return null;
   const value=p.substring('/app/'.length);
@@ -72,7 +73,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...options.headers }
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Request failed');
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Request failed'),{status:response.status,mfaRequired:result.mfaRequired===true});
   return result as T;
 }
 function Warning({message}: {message:string}) {
@@ -90,7 +91,7 @@ export function ApiPortal() {
   const [isPlatformAdmin,setIsPlatformAdmin]=useState(false);
   const [showPlatformAdmin,setShowPlatformAdmin]=useState(false);
   const navigate=(next:View)=>{
-    setItems([]);setError('');setNotice('');setView(next);setRouteMissing(false);setShowPlatformAdmin(false);
+    setItems([]);setError('');setNotice('');setView(next);setRouteMissing(false);setShowPlatformAdmin(false);setNavOpen(false);
     window.history.pushState(null,'','/app/'+next);
   };
   const [items,setItems]=useState<Array<Programme | Task | Application | MemberItem>>([]);
@@ -100,6 +101,11 @@ export function ApiPortal() {
   const [mode,setMode]=useState<'login'|'register'|'forgot'|'reset'|'verify'|'invite'|'resend'>('login');
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
+  const [otp,setOtp]=useState('');
+  const [mfaRequired,setMfaRequired]=useState(false);
+  const [authLoading,setAuthLoading]=useState(true);
+  const [navOpen,setNavOpen]=useState(false);
+  const [navSearch,setNavSearch]=useState('');
   const [name,setName]=useState('');
   const [slug,setSlug]=useState('');
   const [token,setToken]=useState('');
@@ -126,7 +132,7 @@ export function ApiPortal() {
       const platform=await request<{isPlatformAdmin:boolean}>('/platform-admin/me').catch(()=>({isPlatformAdmin:false}));
       setIsPlatformAdmin(platform.isPlatformAdmin);
       setTenant(old=>nextMembers.some(m=>m.id===old&&m.status==='active')?old:(nextMembers.find(m=>m.status==='active')?.id||''));
-    } catch { setUser(null);setMembers([]);setTenant('');setIsPlatformAdmin(false);}
+    } catch { setUser(null);setMembers([]);setTenant('');setIsPlatformAdmin(false);} finally {setAuthLoading(false);}
   },[]);
   useEffect(()=>{
     if(!tenant){setBranding(null);return;}
@@ -137,7 +143,7 @@ export function ApiPortal() {
     return()=>{cancelled=true;};
   },[tenant]);
   useEffect(()=>{
-    const pop=()=>{const next=pageFromUrl();if(next){setView(next);setRouteMissing(false);}else setRouteMissing(true);};
+    const pop=()=>{setShowPlatformAdmin(false);setNavOpen(false);setError('');setNotice('');const next=pageFromUrl();if(next){setView(next);setRouteMissing(false);}else setRouteMissing(true);};
     window.addEventListener('popstate',pop);
     return()=>window.removeEventListener('popstate',pop);
   },[]);
@@ -149,7 +155,7 @@ export function ApiPortal() {
   },[readUser]);
   useEffect(()=>{
     setItems([]);
-    if(!tenant||!user||forbidden){return;}
+    if(!tenant||!user||forbidden||routeMissing){setBusy(false);return;}
     let cancelled=false;
     const run=async()=>{
       setBusy(true);setError('');
@@ -163,7 +169,7 @@ export function ApiPortal() {
     };
     void run();
     return()=>{cancelled=true;};
-  },[tenant,user,view,refresh,active?.role,forbidden]);
+  },[tenant,user,view,refresh,active?.role,forbidden,routeMissing]);
   useEffect(()=>{if(!user)return;const timer=window.setInterval(()=>{if(document.visibilityState==='visible')void request('/auth/refresh',{method:'POST'}).catch(()=>void readUser());},30*60*1000);return()=>window.clearInterval(timer);},[user,readUser]);
   const submitAuth=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');setNotice('');
@@ -173,8 +179,8 @@ export function ApiPortal() {
         setNotice('Invitation accepted. Sign in to continue.');setPassword('');setMode('login');
         window.history.replaceState(null,'',window.location.pathname);
       }else if(mode==='login'){
-        await request('/auth/login',{method:'POST',body:JSON.stringify({email,password})});
-        await readUser();setPassword('');
+        await request('/auth/login',{method:'POST',body:JSON.stringify({email,password,...(otp.trim()?{otp:otp.trim()}:{})})});
+        await readUser();setPassword('');setOtp('');setMfaRequired(false);
       }else if(mode==='register'){
         await request('/auth/register-organisation',{method:'POST',body:JSON.stringify({email,password,organisationName:name,slug})});
         setNotice('Registration submitted. Check your email and await organisation approval.');setMode('login');setPassword('');
@@ -190,7 +196,7 @@ export function ApiPortal() {
         setPassword('');setToken('');setMode('login');
         window.history.replaceState(null,'',window.location.pathname);
       }
-    }catch(e){setError((e as Error).message);}
+    }catch(e){if(mode==='login'&&(e as {mfaRequired?:boolean}).mfaRequired)setMfaRequired(true);setError((e as Error).message);}
     finally{setBusy(false);}
   };
   const logout=async()=>{
@@ -242,16 +248,18 @@ export function ApiPortal() {
       const a=document.createElement('a');a.href=url;a.download='sme-account-export.json';a.click();URL.revokeObjectURL(url);
     }catch(e){setError((e as Error).message);}
   };
+  if(authLoading)return <main className="min-h-screen grid place-items-center bg-slate-50"><p role="status">Loading secure workspace…</p></main>;
   if(!user){
     return <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white p-7 rounded-xl shadow border space-y-4">
+        <a href="/" className="text-sm text-blue-700 underline">Back to website</a>
         <h1 className="text-2xl font-semibold">EDP Connect</h1>
         <p className="text-sm text-gray-600">Secure account portal · {mode==='login'?'Sign in':mode==='register'?'Register your organisation':mode==='forgot'?'Recover account':mode==='resend'?'Resend verification':mode==='verify'?'Verify email':mode==='invite'?'Accept invitation':'Reset password'}</p>
         {error&&<Warning message={error}/>}
         {notice&&<p role="status" className="p-3 rounded-md bg-green-50 text-green-800 text-sm">{notice}</p>}
         <form onSubmit={submitAuth} className="space-y-3">
           {['login','register','forgot','resend','invite'].includes(mode)&&<label className="block text-sm">Email address
-            <input className="mt-1 w-full rounded-md border p-2" type="email" required value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email"/>
+            <input className="mt-1 w-full rounded-md border p-2" type="email" required value={email} onChange={e=>{setEmail(e.target.value);setOtp('');setMfaRequired(false);}} autoComplete="email"/>
           </label>}
           {mode==='register'&&<><label className="block text-sm">Organisation name
             <input className="mt-1 w-full rounded-md border p-2" required value={name} onChange={e=>setName(e.target.value)} minLength={2}/>
@@ -261,17 +269,19 @@ export function ApiPortal() {
           {['login','register','reset','invite'].includes(mode)&&<label className="block text-sm">{mode==='reset'?'New password':'Password'}
             <input className="mt-1 w-full rounded-md border p-2" type="password" required minLength={mode==='login'?1:12} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='login'?'current-password':'new-password'}/>
           </label>}
+          {mode==='login'&&mfaRequired&&<label className="block text-sm">Authenticator or recovery code<input className="mt-1 w-full rounded-md border p-2" required value={otp} onChange={e=>setOtp(e.target.value)} autoComplete="one-time-code" maxLength={80}/></label>}
           {['reset','verify','invite'].includes(mode)&&<label className="block text-sm">Verification token
             <input className="mt-1 w-full rounded-md border p-2" required value={token} onChange={e=>setToken(e.target.value)}/>
           </label>}
           <button disabled={busy} className="w-full rounded-md bg-gray-900 text-white p-2 disabled:opacity-50">{busy?'Processing…':mode==='login'?'Sign in':mode==='register'?'Register':mode==='forgot'?'Send reset link':mode==='resend'?'Resend link':mode==='verify'?'Verify':mode==='invite'?'Create invited account':'Update password'}</button>
         </form>
         <div className="flex flex-wrap gap-3 text-sm text-blue-700">
-          <button onClick={()=>{setMode('login');setError('');}}>Sign in</button>
+          <button onClick={()=>{setMode('login');setError('');setOtp('');setMfaRequired(false);}}>Sign in</button>
           <button onClick={()=>{setMode('register');setError('');}}>Register</button>
           <button onClick={()=>{setMode('forgot');setError('');}}>Forgot password?</button>
           <button onClick={()=>{setMode('resend');setError('');}}>Resend verification</button>
         </div>
+        <p className="text-xs text-gray-500"><a className="underline" href="/security">Security & privacy</a> · <a className="underline" href="/investor-demo">Investor preview</a></p>
         <p className="text-xs text-gray-500">New organisations require approval. This portal is a foundation and not yet production certified.</p>
       </div>
     </main>;
@@ -279,7 +289,7 @@ export function ApiPortal() {
   const brandName=branding?.brand_name||active?.name||'EDP Connect';
   const primary=/^#[0-9a-fA-F]{6}$/.test(branding?.primary_color||'')?(branding?.primary_color as string):'#111827';
   return <div className="min-h-screen bg-gray-50 md:flex">
-    <aside className="bg-white border-b md:border-b-0 md:border-r md:w-72 md:shrink-0 p-4 space-y-4">
+    <aside className="bg-white border-b md:border-b-0 md:border-r md:w-72 md:shrink-0 p-4 space-y-4 md:sticky md:top-0 md:h-screen md:overflow-y-auto">
       <label className="block text-xs">Interface language / Taal / Ulimi<select className="w-full rounded border p-2 text-sm" value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="af">Afrikaans</option><option value="zu">isiZulu</option></select></label>
       {locale!=='en'&&<p className="text-xs text-gray-500">Navigation translation preview. Content and forms remain in English.</p>}
       <div className="flex items-center gap-3">
@@ -293,15 +303,17 @@ export function ApiPortal() {
         </select>
       </label>
       {!tenant&&<p className="text-sm text-amber-800">No active organisation. Contact the platform administrator. <button className="underline" onClick={()=>navigate('account')}>Account settings</button></p>}
-      {(tenant||view==='account')&&<nav aria-label="Portal pages" className="flex md:flex-col gap-4 overflow-x-auto pb-1">
+      <button type="button" className="md:hidden w-full rounded border p-2 text-left" aria-expanded={navOpen} aria-controls="workspace-navigation" onClick={()=>setNavOpen(v=>!v)}>{navOpen?'Close workspace menu':'Open workspace menu'} · {t(viewLabels[view]||view)}</button>
+      {(tenant||view==='account')&&<nav id="workspace-navigation" aria-label="Portal pages" className={`${navOpen?'flex':'hidden'} md:flex flex-col gap-4 pb-1`}>
+        <label className="block text-xs">Find a page<input className="mt-1 w-full rounded border p-2 text-sm" value={navSearch} onChange={e=>setNavSearch(e.target.value)} placeholder="Search workspace…"/></label>
         {navGroups.map(group=>{
-          const views=(tenant?group.views.filter(v=>allowedViews.includes(v)):group.views.filter(v=>v==='account'));
+          const views=(tenant?group.views.filter(v=>allowedViews.includes(v)):group.views.filter(v=>v==='account')).filter(v=>(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase())||t(viewLabels[v]||v).toLowerCase().includes(navSearch.toLowerCase()));
           if(!views.length)return null;
           return <div key={group.label} className="min-w-max md:min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{t(group.label)}</p>
-            <div className="flex md:flex-col gap-1">
+            <div className="flex flex-col gap-1">
               {views.map(item=><button key={item} aria-current={view===item&&!showPlatformAdmin?'page':undefined} onClick={()=>navigate(item)}
-                className={`rounded px-3 py-2 text-sm text-left whitespace-nowrap capitalize ${view===item&&!showPlatformAdmin?'text-white':'text-gray-700 hover:bg-gray-100'}`}
+                className={`rounded px-3 py-2 text-sm text-left break-words capitalize ${view===item&&!showPlatformAdmin?'text-white':'text-gray-700 hover:bg-gray-100'}`}
                 style={view===item&&!showPlatformAdmin?{backgroundColor:primary}:undefined}>{t(viewLabels[item]||item)}</button>)}
             </div>
           </div>;
@@ -309,7 +321,7 @@ export function ApiPortal() {
       </nav>}
       {isPlatformAdmin&&<button type="button" onClick={()=>setShowPlatformAdmin(v=>!v)} className="rounded border bg-white px-4 py-2 w-full text-left text-sm">{showPlatformAdmin?'Back to organisation':'Platform administration'}</button>}
       <div className="flex items-center gap-2">
-        <button onClick={()=>setRefresh(x=>x+1)} className="rounded border p-2" aria-label="Refresh records"><RefreshCwIcon size={18}/></button>
+        <button onClick={()=>{setRefresh(x=>x+1);void readUser();}} className="rounded border p-2" aria-label="Refresh records"><RefreshCwIcon size={18}/></button>
         <button onClick={()=>void logout()} className="rounded border p-2 flex gap-2 items-center text-sm"><LogOutIcon size={18}/>{t('Sign out')}</button>
       </div>
     </aside>
@@ -321,9 +333,8 @@ export function ApiPortal() {
       {routeMissing&&!showPlatformAdmin&&<section role="alert" className="rounded border bg-white p-6"><h2 className="font-semibold text-xl">404 — Page not found</h2><p className="my-3">The requested page does not exist.</p><button className="rounded border px-3 py-2" onClick={()=>navigate(home)}>Go to workspace</button></section>}
       {forbidden&&!showPlatformAdmin&&!routeMissing&&<section role="alert" className="bg-white border rounded p-5">Access denied. <button onClick={()=>navigate(home)}>Back to workspace</button></section>}
       {(tenant||view==='account')&&!showPlatformAdmin&&!routeMissing&&!forbidden&&<>
-      <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4">
+      <section className="bg-white border rounded-xl p-4 md:p-6 space-y-4 min-w-0" key={`${tenant}:${view}:${view==='account'?0:refresh}`}>
         {moduleViews.includes(view)?<>
-        <h2 className="text-xl font-semibold">{t(viewLabels[view]||view)}</h2>
         {view==='course-design'&&<CourseDesignPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='collaboration'&&<CollaborationPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
         {view==='mentoring'&&<MentoringPanel key={tenant+':'+active?.role} tenant={tenant} role={active?.role||'viewer'}/>}
@@ -350,6 +361,7 @@ export function ApiPortal() {
           <input aria-label="New programme name" value={programmeName} onChange={e=>setProgrammeName(e.target.value)} minLength={2} required placeholder="New programme name" className="border rounded p-2 flex-1 min-w-44"/>
           <input aria-label="Programme description" value={description} onChange={e=>setDescription(e.target.value)} placeholder="Description" className="border rounded p-2 w-full"/><label className="text-sm">Budget (ZAR)<input type="number" min="0" max="10000000000" step="0.01" required value={budget} onChange={e=>setBudget(e.target.value)} className="border rounded p-2 block"/></label><button disabled={busy} className="rounded bg-gray-900 text-white px-4">Create draft</button>
         </form>}
+        {view==='programmes'&&staff&&<div className="flex flex-wrap gap-2">{(['enrolments','mentoring','incubation','course-design','learning'] as View[]).map(v=><button type="button" key={v} onClick={()=>navigate(v)} className="rounded border px-3 py-2 text-sm">{t(viewLabels[v]||v)}</button>)}</div>}
         {view==='tasks'&&staff&&<StaffForms key={tenant} tenant={tenant} kind="task" onSuccess={()=>setRefresh(x=>x+1)}/>}
         {view==='applications'&&active?.role==='beneficiary'&&<ApplyToProgramme tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>}
         {view==='members'&&admin&&<InviteMember tenant={tenant} onSuccess={()=>setRefresh(x=>x+1)}/>} 
@@ -357,12 +369,13 @@ export function ApiPortal() {
           <p className="text-sm">Account: {user.email}</p>
           <button className="rounded border px-3 py-2" onClick={()=>void exportAccount()}>Export account summary</button>
           <button className="rounded border px-3 py-2 text-red-700" onClick={async()=>{if(!window.confirm('Disable your account and request deletion?'))return;try{await request('/auth/request-deletion',{method:'POST'});setUser(null);setMembers([]);setTenant('');setNotice('Account disabled pending retention review.');}catch(e){setError((e as Error).message);}}}>Request account deletion</button>
+          <MfaSettings/>
           <PrivacyPanel/>
         </div>:busy?<p role="status">Loading…</p>:items.length===0?<p className="text-gray-500">No records available.</p>:
           <ul className="divide-y">
             {items.map(item=><li key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0 flex-1"><p className="font-medium break-words">{'name' in item?item.name:'title' in item?item.title:'business_name' in item?item.business_name:'email' in item?item.email:'Record'}</p>
-                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?item.role:''}</p>{'evidence_note' in item&&<div className="text-sm break-words">{item.evidence_note&&<p>Evidence: {item.evidence_note}</p>}{item.review_note&&<p>Review: {item.review_note}</p>}</div>}{'budget_cents' in item&&<><p className="text-sm">{item.description}</p>{admin&&<p className="text-sm">Budget: {new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(item.budget_cents)/100)}</p>}</>}
+                <p className="text-xs text-gray-500">{'status' in item?item.status:'role' in item?item.role:''}</p>{'evidence_note' in item&&<div className="text-sm break-words">{item.evidence_note&&<p>Evidence: {item.evidence_note}</p>}{item.review_note&&<p>Review: {item.review_note}</p>}</div>}{'description' in item&&<><p className="text-sm break-words">{item.description}</p>{admin&&<p className="text-sm">Budget: {new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(item.budget_cents)/100)}</p>}</>}
               </div>
               {view==='members'&&active?.role==='owner'&&'email' in item&&item.role!=='owner'&&<div className="flex gap-2 flex-wrap">
                 <label className="text-xs">Role<select aria-label={`Role for ${item.email}`} value={item.role} onChange={e=>void updateMember(item.id,{role:e.target.value})} className="block border rounded p-2">

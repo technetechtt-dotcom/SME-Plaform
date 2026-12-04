@@ -12,6 +12,7 @@ function PublicHeader() {
         <a className="hover:underline" href="/features">Features</a>
         <a className="hover:underline" href="/pricing">Pricing</a>
         <a className="hover:underline" href="/security">Security & privacy</a>
+        <a className="hover:underline" href="/verify-certificate">Verify certificate</a>
         <a className="hover:underline" href="/investor-demo">Investor demo</a>
         <a className="rounded-md bg-gray-900 text-white px-4 py-2" href="/app/overview">Sign in</a>
       </nav>
@@ -33,9 +34,9 @@ export function MarketingHome() {
     <PublicHeader />
     <main className={wrap}>
       <section className="py-10 max-w-3xl">
-        <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Enterprise & supplier development, done properly</p>
-        <h1 className="text-4xl md:text-5xl font-bold mt-3">Grow SMEs. Prove it to investors.</h1>
-        <p className="mt-4 text-lg text-gray-600">EDP Connect helps corporates, ESD programmes and funds run development programmes, collect verified growth evidence, and open secure due-diligence rooms — without spreadsheets, email attachments or guesswork.</p>
+        <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Digital incubation · Enterprise development · Supplier development</p>
+        <h1 className="text-4xl md:text-5xl font-bold mt-3">Build stronger businesses. Demonstrate measurable progress.</h1>
+        <p className="mt-4 text-lg text-gray-600">EDP Connect connects organisations, mentors and entrepreneurs in one digital incubation and enterprise development platform. Build programmes, deliver learning, assign development plans, monitor outcomes and prepare businesses for commercial and investment opportunities.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <a className="rounded-md bg-gray-900 text-white px-5 py-3" href="/app/overview">Start your workspace</a>
           <a className="rounded-md border px-5 py-3" href="/investor-demo">View the investor demo</a>
@@ -43,15 +44,15 @@ export function MarketingHome() {
       </section>
       <section className="grid md:grid-cols-3 gap-4 py-6">
         {[
-          ['Programme delivery', 'Programmes, tasks, mentoring sessions, monthly returns and sign-offs in one tenant-isolated workspace.'],
-          ['Verified evidence', 'Every document is malware-scanned and quarantined before storage. Growth Passports package evidence investors can trust.'],
-          ['Investor-ready', 'Scoped due-diligence workspaces, institutional analytics and PDF/Excel board reports — shared on your terms, revocable anytime.']
+          ['Digital incubation', 'Reusable courses, curriculum design, assessments, mentoring, assignments and completion records in one workspace.'],
+          ['Enterprise development', 'Business workbooks, development plans, supplier support and evidence reviews help institutions track progress.'],
+          ['Investment preparation', 'Scoped due-diligence workspaces, Growth Passports and institutional reporting support evidence-based review.']
         ].map(([title, body]) => <article key={title} className="border rounded-xl p-5">
           <h2 className="font-semibold">{title}</h2><p className="text-sm text-gray-600 mt-2">{body}</p>
         </article>)}
       </section>
       <section className="grid md:grid-cols-3 gap-4 py-6 text-center">
-        {[['100%', 'documents scanned before storage'], ['POPIA', 'privacy requests administered in-platform'], ['TOTP', 'MFA available for privileged accounts']].map(([big, small]) =>
+        {[['Learning', 'programme modules and assessed progress'], ['Privacy', 'controlled privacy request administration'], ['TOTP', 'MFA available for privileged accounts']].map(([big, small]) =>
           <div key={small} className="rounded-xl bg-gray-50 p-6"><p className="text-3xl font-bold">{big}</p><p className="text-sm text-gray-600 mt-1">{small}</p></div>)}
       </section>
     </main>
@@ -63,7 +64,7 @@ export function FeaturesPage() {
   const groups: Array<[string, string[]]> = [
     ['For programme operators', ['Multi-tenant workspaces with owner/admin/mentor/beneficiary/investor roles', 'Programme budgets, applications, enrolment and task management', 'Mentoring sessions, monthly returns and evidence sign-offs', 'Onboarding checklist and in-platform support']],
     ['For investors & funders', ['Secure due-diligence workspaces with per-investor access grants', 'Checklists that can only approve clean, scanned documents', 'Institutional analytics with PDF and Excel reporting', 'Granular Growth Passport sharing with expiry, revocation and view tracking']],
-    ['For platform owners', ['Subscription plans, invoicing and billing webhooks', 'Commercial performance: MRR, collections, outstanding invoices', 'Organisation branding per tenant', 'Privacy request administration with audited erasure']]
+    ['For platform owners', ['Subscription plans, invoicing and billing webhooks', 'Commercial performance: MRR, collections, outstanding invoices', 'Organisation branding per tenant', 'Privacy request administration with documented manual fulfilment']]
   ];
   return <div className={shell} data-testid="features-page">
     <PublicHeader />
@@ -110,7 +111,7 @@ export function PricingPage() {
           <h2 className="font-semibold">{String(plan.name)}</h2>
           <p className="text-3xl font-bold">{money(plan.price_cents as string)}<span className="text-sm font-normal text-gray-500"> / {String(plan.billing_interval)}</span></p>
           <ul className="list-disc pl-5 text-sm text-gray-600 space-y-1">{((plan.features as string[]) || []).map(f => <li key={f}>{f}</li>)}</ul>
-          <a className="inline-block rounded-md bg-gray-900 text-white px-4 py-2 text-sm" href="/app/overview">Choose {String(plan.name)}</a>
+          <a className="inline-block rounded-md bg-gray-900 text-white px-4 py-2 text-sm" href="/app/overview">View workspace plans</a>
         </article>)}
       </div>
     </main>
@@ -120,10 +121,10 @@ export function PricingPage() {
 
 export function SecurityPage() {
   const items: Array<[string, string]> = [
-    ['Multi-factor authentication', 'TOTP multi-factor authentication with hashed, single-use recovery codes is built in for platform administrators and organisation owners/admins. It is currently switched off and can be enforced platform-wide when required.'],
+    ['Multi-factor authentication', 'TOTP multi-factor authentication with hashed, single-use recovery codes is built in for platform administrators and organisation owners/admins. Availability and enforcement depend on the deployment configuration.'],
     ['Document malware scanning', 'Uploads are checked by local heuristics and ClamAV (fail-closed when required). Infected files are marked, executable content is quarantined, and only clean files can be downloaded or approved.'],
-    ['Tenant isolation & least privilege', 'Row-level security policies key every tenant query to the authenticated organisation. The API connects with a restricted runtime role; migrations and platform operations use separate credentials.'],
-    ['POPIA privacy administration', 'Data subjects can request access, export, correction, restriction, objection or erasure. Erasure anonymises the account, destroys credentials and MFA secrets, and revokes all sessions — every step audit-logged.'],
+    ['Tenant isolation & least privilege', 'Row-level security policies key every tenant query to the authenticated organisation. The application supports restricted runtime roles and separate migration and operator credentials; production configuration must be verified.'],
+    ['POPIA privacy administration', 'Data subjects can request access, export, correction, restriction, objection or erasure. Requests are reviewed by authorised officers; full export and erasure require documented fulfilment and lawful retention review. Automated cross-module erasure is not yet complete.'],
     ['Session & transport security', 'Argon2id password hashing, HTTP-only same-site cookies, account lockout, strict security headers and origin checks on every write.'],
     ['Auditable sharing', 'Growth Passport shares are tokenised, scope-limited, expiring and revocable, with view counts recorded. Due-diligence approvals require scanned-clean evidence.']
   ];
@@ -158,9 +159,10 @@ export function InvestorDemoPage() {
     </div>
     <main className={wrap}>
       <h1 className="text-3xl font-bold">Investor demonstration portfolio</h1>
-      <p className="text-gray-600 mt-2 max-w-3xl">This mirrors what a funder sees inside a due-diligence workspace: a scored portfolio, verified evidence and shareable Growth Passports.</p>
+      <section className="mt-6 rounded-xl border p-5"><h2 className="text-xl font-semibold">From incubation to investment readiness</h2><ol className="grid gap-3 mt-4 sm:grid-cols-2 lg:grid-cols-4">{["Organisation creates a programme and curriculum","Mentor assigns courses and individual development plans","Entrepreneur completes activities and submits evidence","Institution monitors outcomes and prepares scoped investor access"].map((step,i)=><li key={step} className="rounded-lg bg-slate-50 p-4 text-sm"><strong className="block mb-2">Step {i+1}</strong>{step}</li>)}</ol><a className="inline-block underline text-sm mt-4" href="/app/overview">Open authenticated workspace</a></section>
+      <p className="text-gray-600 mt-2 max-w-3xl">This illustrative portfolio demonstrates the intended funder experience. These figures are not traction, verified outcomes or actual customer records.</p>
       <div className="grid md:grid-cols-4 gap-3 mt-6 text-center">
-        {[['R 12.4m', 'portfolio revenue'], ['143', 'jobs supported'], ['81', 'avg. readiness score'], ['100%', 'documents scan-verified']].map(([big, small]) =>
+        {[['R 12.4m', 'portfolio revenue'], ['143', 'jobs supported'], ['81', 'avg. readiness score'], ['100%', 'illustrative scan coverage']].map(([big, small]) =>
           <div key={small} className="rounded-xl bg-gray-50 p-5"><p className="text-2xl font-bold">{big}</p><p className="text-xs text-gray-600">{small}</p></div>)}
       </div>
       <div className="grid md:grid-cols-2 gap-4 mt-6">

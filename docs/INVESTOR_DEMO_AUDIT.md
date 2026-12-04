@@ -1,0 +1,3 @@
+# Investor demo audit
+
+Source audit: MFA login previously did not send OTP; MFA settings absent; refresh missed new panels; mobile horizontal menu; trailing slash routing; public certificate link absent; public privacy statements overstated automated fulfilment. Changes address these issues and provide role-specific workspace shortcuts and an explicitly synthetic investor demo journey. No deployed browser or real stakeholder account was available for this audit. CI and live role journeys must pass before presenting. Use a separately prepared staging tenant and synthetic accounts; never show private client data. Outstanding automated notifications, real-time messaging, full programme analytics and custom domains remain outside this fix.
