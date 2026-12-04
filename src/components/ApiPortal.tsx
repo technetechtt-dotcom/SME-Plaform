@@ -202,7 +202,7 @@ export function ApiPortal() {
     finally{setBusy(false);}
   };
   const logout=async()=>{
-    try{await request('/auth/logout',{method:'POST'});}finally{setUser(null);setMembers([]);setTenant('');setItems([]);setShowPlatformAdmin(false);}
+    try{await request('/auth/logout',{method:'POST'});}catch{/* session already gone */}finally{setUser(null);setMembers([]);setTenant('');setItems([]);setShowPlatformAdmin(false);}
   };
   const createProgramme=async(e:FormEvent)=>{
     e.preventDefault();setBusy(true);setError('');

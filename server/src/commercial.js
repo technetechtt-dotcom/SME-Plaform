@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool, privilegedPool, tenantTransaction } from './db.js';
-import { requireTenant } from './auth.js';
+import { requireTenant, requireWorkspaceMember } from './auth.js';
 import { requirePlatformAdmin } from './platform-admin.js';
 import { invoicePdf } from './reports.js';
 
@@ -49,7 +49,10 @@ export async function commercialRoutes(app) {
     return { data: rows };
   });
 
-  app.get('/organisations/:orgId/branding', { preHandler: requireTenant }, async request => {
+  // Branding is display-only data the portal fetches for every signed-in
+  // member (including investor/government stakeholders), so read access uses
+  // workspace membership rather than the stakeholder-restricted tenant guard.
+  app.get('/organisations/:orgId/branding', { preHandler: requireWorkspaceMember }, async request => {
     const { rows } = await pool.query(
       `SELECT id,name,brand_name,logo_url,primary_color,accent_color,support_email,website_url
        FROM organisations WHERE id=$1`,
