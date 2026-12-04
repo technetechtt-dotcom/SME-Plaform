@@ -70,7 +70,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, {
     credentials: 'include',
     ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers }
+    // Only declare a JSON body when one is actually sent: Fastify rejects
+    // empty bodies labelled application/json (e.g. body-less POST /auth/logout).
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers }
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error(result.error || 'Request failed'),{status:response.status,mfaRequired:result.mfaRequired===true});
